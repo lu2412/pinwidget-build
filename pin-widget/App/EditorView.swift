@@ -1,5 +1,5 @@
 // 主 App 设置页（v3.42 清理：启动器旧界面全删，只剩组件相关——
-// 顶部日历组件实时预览、显示开关、倒计时入口、外观）。
+// 顶部日历组件实时预览、显示开关、外观。v3.50 倒计时入口去掉）。
 import SwiftUI
 
 struct EditorView: View {
@@ -18,14 +18,6 @@ struct EditorView: View {
                 }
 
                 Section {
-                    NavigationLink {
-                        CountdownView(library: $library)
-                    } label: {
-                        LabeledContent("倒计时", value: "\(library.events.count) 个")
-                    }
-                }
-
-                Section {
                     choice("大小", $library.look.size)
                     choice("粗细", $library.look.weight)
                     Picker("字体", selection: $library.look.face) {
@@ -36,7 +28,7 @@ struct EditorView: View {
                 } header: {
                     Text("外观")
                 } footer: {
-                    Text("小组件背景默认透明，选纯色后日历和倒计时都用这个色。长按倒计时小组件编辑，可选左边和右边显示哪些。")
+                    Text("小组件背景默认透明，选纯色后日历小组件用这个色。")
                 }
 
                 Section {

@@ -42,7 +42,7 @@ test -d "$WIDGET_APPEX"
 # v3.42 启动器去掉，扩展里只剩日历+倒计时两个静态组件，无配置意图元数据
 strings "$WIDGET_APPEX/PinWidgetExtension" | grep -q CHSWidgetDescriptor
 strings "$WIDGET_APPEX/PinWidgetExtension" | grep -q countdown
-echo "calendar+countdown widgets + transparent hook embedded"
+echo "calendar widget + transparent hook embedded"
 python3 - "$APP/Info.plist" <<'EOF'
 import plistlib, sys
 d = plistlib.load(open(sys.argv[1], 'rb'))

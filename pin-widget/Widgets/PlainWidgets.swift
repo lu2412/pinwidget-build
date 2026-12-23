@@ -1,4 +1,5 @@
-// 小组件包：日历 + 倒计时（v3.39 去掉启动器小组件，v3.42 加倒计时）。
+// 小组件包：只留日历（v3.39 去掉启动器，v3.50 用户令删除倒计时组件，
+// 从 WidgetBundle 注销，组件选择列表不再出现；倒计时代码保留不编入注册）。
 import AppIntents
 import SwiftUI
 import WidgetKit
@@ -21,6 +22,5 @@ extension Image {
 struct PlainWidgets: WidgetBundle {
     var body: some Widget {
         CalendarWidget()
-        CountdownWidget()
     }
 }
