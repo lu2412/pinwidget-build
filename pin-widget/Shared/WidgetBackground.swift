@@ -3,21 +3,23 @@
 // 免得透明模糊在花壁纸上看不清。预览同步变。
 import SwiftUI
 
+/// 背景色做成图片：桌面 Clear/Tinted 样式下系统走 accented 渲染，
+/// containerBackground 被换成玻璃、普通 Color 垫底被染白吃掉（v3.46 实证
+/// 预览变橙、桌面没变）；图片标 fullColor 才能在 accented 下保留原色。
+/// v3.48 组件配置自带背景色后按 hex 直接生成，不再只认 Library。
+func solidBackgroundImage(hex: String?) -> Image? {
+    guard let color = hex.flatMap({ Color(hex: $0) }) else { return nil }
+    let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
+    let image = renderer.image { context in
+        UIColor(color).setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+    }
+    return Image(uiImage: image)
+}
+
 extension Library {
     var backgroundColor: Color? { background.flatMap { Color(hex: $0) } }
-
-    /// 背景色做成图片：桌面 Clear/Tinted 样式下系统走 accented 渲染，
-    /// containerBackground 被换成玻璃、普通 Color 垫底被染白吃掉（v3.46 实证
-    /// 预览变橙、桌面没变）；图片标 fullColor 才能在 accented 下保留原色。
-    var backgroundImage: Image? {
-        guard let color = backgroundColor else { return nil }
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
-        let image = renderer.image { context in
-            UIColor(color).setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
-        }
-        return Image(uiImage: image)
-    }
+    var backgroundImage: Image? { solidBackgroundImage(hex: background) }
 }
 
 extension Color {
