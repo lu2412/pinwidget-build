@@ -6,10 +6,13 @@ on:
       - "pin-widget/**"
       - ".github/workflows/build.yml"
   workflow_dispatch:
+concurrency:
+  group: build-pinwidget-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
         with:
