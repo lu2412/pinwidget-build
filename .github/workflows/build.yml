@@ -8,11 +8,11 @@ on:
   workflow_dispatch:
 concurrency:
   group: build-pinwidget-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: xcode-27
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         with:
