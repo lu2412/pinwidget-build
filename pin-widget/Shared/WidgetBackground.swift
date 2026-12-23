@@ -20,17 +20,6 @@ extension Library {
     }
 }
 
-extension View {
-    /// accented（Clear/Tinted）下仍显示原色；iOS 17 无此 API 就原样。
-    @ViewBuilder func fullColorInAccented() -> some View {
-        if #available(iOS 18.0, *) {
-            widgetAccentedRenderingMode(.fullColor)
-        } else {
-            self
-        }
-    }
-}
-
 extension Color {
     init?(hex: String) {
         var text = hex.trimmingCharacters(in: .whitespaces)
