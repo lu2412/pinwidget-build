@@ -9,8 +9,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "3.41"
-    CURRENT_PROJECT_VERSION: "62"
+    MARKETING_VERSION: "3.42"
+    CURRENT_PROJECT_VERSION: "63"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
   PinWidget:
@@ -33,7 +33,6 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
-        NSCalendarsFullAccessUsageDescription: 在小组件里显示下一个日程，只留在你的 iPhone 上。
         CFBundleURLTypes:
           - CFBundleURLName: $(PLAIN_ID)
             CFBundleURLSchemes: [pinwidget]
@@ -56,7 +55,6 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         PlainGroup: $(PLAIN_GROUP)
-        NSCalendarsFullAccessUsageDescription: 在小组件里显示下一个日程，只留在你的 iPhone 上。
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

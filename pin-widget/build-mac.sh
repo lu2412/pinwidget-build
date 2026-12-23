@@ -36,19 +36,16 @@ APP=Payload/PinWidget.app
 ls "$APP/PlugIns"
 WIDGET_APPEX="$APP/PlugIns/PinWidgetExtension.appex"
 test -d "$WIDGET_APPEX"
-# Xcode 同源元数据必须在小组件 appex 里，且含配置意图与逐格参数
-test -f "$WIDGET_APPEX/Metadata.appintents/extract.actionsdata"
-grep -a -q LauncherConfig "$WIDGET_APPEX/Metadata.appintents/extract.actionsdata"
-grep -a -q app1 "$WIDGET_APPEX/Metadata.appintents/extract.actionsdata"
-grep -a -q app11 "$WIDGET_APPEX/Metadata.appintents/extract.actionsdata"
+# v3.42 启动器去掉，扩展里只剩日历+倒计时两个静态组件，无配置意图元数据
 strings "$WIDGET_APPEX/PinWidgetExtension" | grep -q CHSWidgetDescriptor
-echo "plain widget metadata + transparent hook embedded"
+strings "$WIDGET_APPEX/PinWidgetExtension" | grep -q countdown
+echo "calendar+countdown widgets + transparent hook embedded"
 python3 - "$APP/Info.plist" <<'EOF'
 import plistlib, sys
 d = plistlib.load(open(sys.argv[1], 'rb'))
 assert d['CFBundleIdentifier'] == 'com.donk.pinwidget', d['CFBundleIdentifier']
-assert d['CFBundleShortVersionString'] == '3.41', d['CFBundleShortVersionString']
-assert d['CFBundleVersion'] == '62', d['CFBundleVersion']
+assert d['CFBundleShortVersionString'] == '3.42', d['CFBundleShortVersionString']
+assert d['CFBundleVersion'] == '63', d['CFBundleVersion']
 print('app id/version ok', d['CFBundleIdentifier'], d['CFBundleShortVersionString'], d['CFBundleVersion'])
 EOF
 

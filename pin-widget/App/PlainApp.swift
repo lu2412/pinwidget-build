@@ -1,12 +1,11 @@
-// 来源：sennnen/plain（MIT，见 LICENSE-plain.txt），直接使用其源码，界面改中文、标识换快捷跳转。
+// 来源：sennnen/plain（MIT，见 LICENSE-plain.txt）的存取骨架；
+// v3.42 启动器去掉，只剩组件设置，改动存 App Group、回后台刷新组件。
 import SwiftUI
 import WidgetKit
 
 @main
 struct PlainApp: App {
     @State private var library = Library.load()
-    @State private var launching = false
-    @State private var failed: String?
     @State private var shown = Library.load() // what the widgets were last told to draw
     @Environment(\.scenePhase) private var phase
 
@@ -14,26 +13,11 @@ struct PlainApp: App {
         WindowGroup {
             EditorView(library: $library)
                 .task { redrawAfterUpdate() }
-                .opacity(launching ? 0 : 1) // nothing flashes up on the way to the other app
-                .onOpenURL { url in
-                    guard let bundleID = AppItem.bundleID(from: url) else { return }
-                    launching = true
-                    Task {
-                        if await !Launcher.open(bundleID) {
-                            launching = false
-                            failed = library.lists.flatMap(\.apps).first { $0.bundleID == bundleID }?.name ?? bundleID
-                        }
-                    }
-                }
                 .onChange(of: library) { _, new in new.save() }
                 .onChange(of: phase) { _, new in
                     guard new == .background else { return }
                     if library != shown { WidgetCenter.shared.reloadAllTimelines(); shown = library }
-                    launching = false
                 }
-                .alert("打不开\(failed ?? "")", isPresented: .init(get: { failed != nil }, set: { if !$0 { failed = nil } })) {
-                    Button("好") {}
-                } message: { Text("确认它已装在这台 iPhone 上。") }
         }
     }
 
