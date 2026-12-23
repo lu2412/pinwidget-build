@@ -5,6 +5,30 @@ import SwiftUI
 
 extension Library {
     var backgroundColor: Color? { background.flatMap { Color(hex: $0) } }
+
+    /// 背景色做成图片：桌面 Clear/Tinted 样式下系统走 accented 渲染，
+    /// containerBackground 被换成玻璃、普通 Color 垫底被染白吃掉（v3.46 实证
+    /// 预览变橙、桌面没变）；图片标 fullColor 才能在 accented 下保留原色。
+    var backgroundImage: Image? {
+        guard let color = backgroundColor else { return nil }
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
+        let image = renderer.image { context in
+            UIColor(color).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
+        return Image(uiImage: image)
+    }
+}
+
+extension View {
+    /// accented（Clear/Tinted）下仍显示原色；iOS 17 无此 API 就原样。
+    @ViewBuilder func fullColorInAccented() -> some View {
+        if #available(iOS 18.0, *) {
+            widgetAccentedRenderingMode(.fullColor)
+        } else {
+            self
+        }
+    }
 }
 
 extension Color {

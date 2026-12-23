@@ -32,7 +32,7 @@ struct CalendarWidgetView: View {
 
     var body: some View {
         ZStack {
-            if let bg = entry.library.backgroundColor { bg.ignoresSafeArea() }
+            if let bg = entry.library.backgroundImage { bg.resizable().fullColorInAccented().ignoresSafeArea() }
             CalendarFaceView(look: entry.library.look,
                              showSeconds: entry.library.showsSeconds,
                              showLunar: entry.library.showsLunar,

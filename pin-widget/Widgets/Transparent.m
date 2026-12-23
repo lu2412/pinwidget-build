@@ -42,10 +42,35 @@ static BOOL hasSolidBackground(void) {
     return [background isKindOfClass:NSString.class] && background.length > 0;
 }
 
+/// 选了纯色时把 descriptor 上「背景可移除 / 支持 accented」类布尔关掉：
+/// 桌面 Clear/Tinted 样式走 accented 渲染，containerBackground 被系统换成
+/// 玻璃、内容染白，光改 preferredBackgroundStyle 不够（v3.46 实证预览变橙
+/// 桌面没变）。ivar 名不写死，运行时扫名字带 removable/accented 的布尔位，
+/// 找不到就什么都不做，靠视图层 fullColor 图片垫底。没选色时恢复原样，
+/// 透明玻璃照旧。
+static void setAccentedFlags(id object, BOOL solid) {
+    unsigned int count = 0;
+    Ivar *ivars = class_copyIvarList(object_getClass(object), &count);
+    for (unsigned int i = 0; i < count; i++) {
+        const char *name = ivar_getName(ivars[i]);
+        const char *type = ivar_getTypeEncoding(ivars[i]);
+        if (!name || !type || (type[0] != 'B' && type[0] != 'c')) continue;
+        NSString *key = [NSString stringWithUTF8String:name].lowercaseString;
+        if ([key containsString:@"emovable"] || [key containsString:@"ccented"]) {
+            BOOL value = !solid;
+            memcpy((uint8_t *)(__bridge void *)object + ivar_getOffset(ivars[i]),
+                   &value, sizeof value);
+        }
+    }
+    free(ivars);
+}
+
 static void transparentEncode(id self, SEL _cmd, NSCoder *coder) {
-    int64_t style = hasSolidBackground() ? 0 : 1;
+    BOOL solid = hasSolidBackground();
+    int64_t style = solid ? 0 : 1;
     BOOL styled = setRaw(self, "_preferredBackgroundStyle", &style, sizeof style);
     if (!styled) NSLog(@"[Plain] transparent style unavailable");
+    setAccentedFlags(self, solid);
     originalEncode(self, _cmd, coder);
 }
 

@@ -121,7 +121,7 @@ struct CountdownWidgetView: View {
         ZStack {
             // 选了纯色就在脸底铺满色块：透明 descriptor 下 containerBackground
             // 会被系统玻璃盖掉，光靠它变不了色（v3.45 真机实证）。
-            if let bg = entry.library.backgroundColor { bg.ignoresSafeArea() }
+            if let bg = entry.library.backgroundImage { bg.resizable().fullColorInAccented().ignoresSafeArea() }
             CountdownFaceView(events: entry.library.events,
                               look: entry.library.look,
                               date: entry.date,
