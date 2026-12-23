@@ -51,6 +51,6 @@ struct CalendarWidget: Widget {
         }
         .configurationDisplayName("日历")
         .description("左边日期、农历和节假日倒计时，右边整月日历。")
-        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLargePortrait])
+        .supportedFamilies([.systemMedium, .systemLarge]) // v3.44 降部署 17 用普通机器编译，超大竖版是 iOS 27 独有尺寸、Xcode 26 SDK 无此符号，去掉
     }
 }

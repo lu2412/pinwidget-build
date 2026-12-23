@@ -47,6 +47,6 @@ struct CountdownWidget: Widget {
         }
         .configurationDisplayName("倒计时")
         .description("左边置顶的那个大数字，右边其它事件还有几天。")
-        .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLargePortrait])
+        .supportedFamilies([.systemMedium, .systemLarge]) // v3.44 降部署 17 用普通机器编译，超大竖版是 iOS 27 独有尺寸、Xcode 26 SDK 无此符号，去掉
     }
 }

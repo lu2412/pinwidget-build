@@ -6,11 +6,14 @@
 # 列表设置删净（src/main.m 只剩兼容 workflow 检查的桩，不编译）。
 # 构建照 plain 的 Xcode 工程整编（xcodegen + xcodebuild），元数据由
 # Xcode 同源生成，不再手工收割——v3.31-v3.35 配置选得上绑不上的
-# 手工元数据嫌疑就此绕开。整工程部署 iOS 27（plain 原样）：16.5
-# 测试机装不了主 App，Today 随包也用不上；主力机 27 无影响。
-# Today 负一屏与旧单个快捷直跳 appex 是我们独有的，Xcode 编完后
-# 手工编注入 PlugIns，Today 数据仍读旧动作存档、plain 主 App 不再
-# 写它，负一屏内容冻结在旧数据（16.5 机本就装不了，仅保留结构）。
+# 手工元数据嫌疑就此绕开。
+# v3.44 降部署 iOS 17（代码最高 API 是 containerBackground 与
+# onChange 双参，均 iOS 17）用普通 macos-26 runner 少排队；代价：
+# 超大竖版尺寸（iOS 27 独有）去掉，只剩中/大号；旧单个快捷直跳
+# appex（SystemShortcut 绑 iOS 27、须 Xcode 27 SDK）不再编入包，
+# direct/ 源码保留不删。Today 负一屏（部署 14）保留，Xcode 编完后
+# 手工编注入 PlugIns，数据仍读旧动作存档、内容冻结。16.5 测试机
+# 仍装不了主 App（部署 17），主力机 27 无影响。
 set -e
 cd "$(dirname "$0")"
 SDK=$(xcrun --sdk iphoneos --show-sdk-path)
@@ -44,13 +47,13 @@ python3 - "$APP/Info.plist" <<'EOF'
 import plistlib, sys
 d = plistlib.load(open(sys.argv[1], 'rb'))
 assert d['CFBundleIdentifier'] == 'com.donk.pinwidget', d['CFBundleIdentifier']
-assert d['CFBundleShortVersionString'] == '3.43', d['CFBundleShortVersionString']
-assert d['CFBundleVersion'] == '64', d['CFBundleVersion']
+assert d['CFBundleShortVersionString'] == '3.44', d['CFBundleShortVersionString']
+assert d['CFBundleVersion'] == '65', d['CFBundleVersion']
 print('app id/version ok', d['CFBundleIdentifier'], d['CFBundleShortVersionString'], d['CFBundleVersion'])
 EOF
 
 # Today 负一屏（我们独有，部署 14，结构保留）
-mkdir -p "$APP/PlugIns/PinTodayExtension.appex" "$APP/PlugIns/PinDirectExtension.appex"
+mkdir -p "$APP/PlugIns/PinTodayExtension.appex"
 xcrun -sdk iphoneos clang -target arm64-apple-ios14.0 -isysroot $SDK -fobjc-arc -O2 \
   -fapplication-extension \
   today/TodayViewController.m -o "$APP/PlugIns/PinTodayExtension.appex/PinTodayExtension" \
@@ -58,70 +61,12 @@ xcrun -sdk iphoneos clang -target arm64-apple-ios14.0 -isysroot $SDK -fobjc-arc 
   -Xlinker -e -Xlinker _NSExtensionMain
 cp today/Info.plist "$APP/PlugIns/PinTodayExtension.appex/Info.plist"
 
-# 旧单个快捷直跳 appex（我们独有，部署 27，元数据收割配方不变）
-DIRECT_APPEX="$APP/PlugIns/PinDirectExtension.appex"
-xcrun -sdk iphoneos swiftc -target arm64-apple-ios27.0 -sdk $SDK -O -wmo -parse-as-library -application-extension -module-name PinDirectExtension \
-  -Xlinker -e -Xlinker _NSExtensionMain \
-  direct/DirectWidget.swift -o $DIRECT_APPEX/PinDirectExtension \
-  -framework AppIntents -framework WidgetKit -framework SwiftUI
-cp direct/Info.plist $DIRECT_APPEX/Info.plist
-CONST_DIR=$(mktemp -d /tmp/pindirect-const.XXXXXX)
-mkdir -p "$CONST_DIR/pkg/Sources/PinDirectExtension"
-cp direct/DirectWidget.swift "$CONST_DIR/pkg/Sources/PinDirectExtension/"
-cat > "$CONST_DIR/pkg/Package.swift" <<'EOF'
-// swift-tools-version: 5.9
-import PackageDescription
-let package = Package(
-    name: "PinDirectExtension",
-    platforms: [.iOS("27.0")],
-    products: [.library(name: "PinDirectExtension", targets: ["PinDirectExtension"])],
-    targets: [.target(name: "PinDirectExtension", path: "Sources/PinDirectExtension",
-        linkerSettings: [.linkedFramework("AppIntents"), .linkedFramework("WidgetKit"), .linkedFramework("SwiftUI")])]
-)
-EOF
-(cd "$CONST_DIR/pkg" && xcodebuild -quiet \
-  -scheme PinDirectExtension \
-  -configuration Release \
-  -destination generic/platform=iOS \
-  -derivedDataPath "$CONST_DIR/derived" \
-  CODE_SIGNING_ALLOWED=NO \
-  IPHONEOS_DEPLOYMENT_TARGET=27.0 \
-  SWIFT_VERSION=5.0 \
-  build)
-find "$CONST_DIR/derived/Build/Intermediates.noindex" -name '*.swiftconstvalues' \
-  -path '*PinDirectExtension*' > "$CONST_DIR/constvals.txt"
-test -s "$CONST_DIR/constvals.txt"
-grep -a -q DirectWidgetConfigurationIntent $(cat "$CONST_DIR/constvals.txt")
-TOOLCHAIN_DIR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain"
-XCODE_BUILD=$(xcodebuild -version | awk '/Build version/ {print $3}')
-printf '%s\n' "$PWD/direct/DirectWidget.swift" > "$CONST_DIR/sources.txt"
-OUT=$(xcrun appintentsmetadataprocessor \
-  --output "$DIRECT_APPEX" \
-  --toolchain-dir "$TOOLCHAIN_DIR" \
-  --module-name PinDirectExtension \
-  --bundle-identifier com.donk.pinwidget.direct \
-  --sdk-root "$SDK" \
-  --xcode-version "$XCODE_BUILD" \
-  --platform-family iOS \
-  --deployment-target 27.0 \
-  --target-triple arm64-apple-ios27.0 \
-  --source-file-list "$CONST_DIR/sources.txt" \
-  --swift-const-vals-list "$CONST_DIR/constvals.txt" \
-  --compile-time-extraction 2>&1) || { echo "$OUT"; exit 1; }
-echo "$OUT"
-if echo "$OUT" | grep -qE "error:|skipping writing output|Extracted no relevant"; then
-  echo "processor 未提取到意图"; exit 1
-fi
-test -f "$DIRECT_APPEX/Metadata.appintents/extract.actionsdata"
-grep -a -q DirectWidgetConfigurationIntent "$DIRECT_APPEX/Metadata.appintents/extract.actionsdata"
-echo "Direct widget App Intents metadata extracted"
-
 cp PinWidget.entitlements "$APP/PinWidget.entitlements"
 cp Widgets/PlainWidgets.entitlements "$APP/PinWidgetExtension.entitlements"
 cp 签名说明.txt "$APP/签名说明.txt"
 cp LICENSE-plain.txt "$APP/LICENSE-plain.txt"
 chmod +x "$APP/PinWidget" "$WIDGET_APPEX/PinWidgetExtension" \
-  "$APP/PlugIns/PinTodayExtension.appex/PinTodayExtension" "$DIRECT_APPEX/PinDirectExtension"
+  "$APP/PlugIns/PinTodayExtension.appex/PinTodayExtension"
 # App Group ad-hoc 签进主 App 与全部扩展，签完回读校验（老规矩）
 ENT=/tmp/pinwidget-group.entitlements
 cat > "$ENT" <<'EOF'

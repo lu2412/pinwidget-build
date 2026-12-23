@@ -35,7 +35,7 @@ struct EditorView: View {
                 }
 
                 Section {
-                    Text("版本 3.43")
+                    Text("版本 3.44")
                         .font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .listRowBackground(Color.clear)
