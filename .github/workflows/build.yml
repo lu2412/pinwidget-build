@@ -6,9 +6,6 @@ on:
       - "pin-widget/**"
       - ".github/workflows/build.yml"
   workflow_dispatch:
-concurrency:
-  group: build-pinwidget-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
