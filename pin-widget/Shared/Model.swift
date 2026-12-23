@@ -76,6 +76,7 @@ struct Library: Codable, Hashable {
     var showLunar: Bool?
     var showHoliday: Bool?
     var countdowns: [CountdownEvent]? // nil=还没存过，读时给预置；删空存 [] 不再回预置
+    var background: String? // 小组件背景色 #RRGGBB，nil=透明（默认）
 
     var showsSeconds: Bool { showSeconds ?? true }
     var showsLunar: Bool { showLunar ?? true }

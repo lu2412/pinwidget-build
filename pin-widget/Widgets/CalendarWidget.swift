@@ -39,7 +39,7 @@ struct CalendarWidgetView: View {
                          big: family != .systemMedium,
                          flat: mode != .fullColor)
             .unredacted()
-            .containerBackground(for: .widget) { Color.clear }
+            .containerBackground(for: .widget) { entry.library.backgroundColor ?? Color.clear }
             .widgetURL(URL(string: "calshow://")) // 点按开系统日历
     }
 }

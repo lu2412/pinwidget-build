@@ -9,6 +9,8 @@ struct CountdownFaceView: View {
     var date = Date.now
     var big = false   // 中号 false，大号/超大号 true
     var flat = false
+    var mainEvent: CountdownEvent? = nil  // 长按编辑选的左侧（主），nil=置顶那个
+    var listEvents: [CountdownEvent]? = nil // 长按编辑选的右侧列表，nil=其它全部
 
     private var ink: Color { look.ink == .white ? .white : .black }
     private var glow: Color {
@@ -19,8 +21,11 @@ struct CountdownFaceView: View {
     private var design: Font.Design {
         [.plain: .default, .narrow: .default, .round: .rounded, .serif: .serif, .mono: .monospaced][look.face]!
     }
-    private var pinned: CountdownEvent? { events.first { $0.pinned } ?? events.first }
-    private var others: [CountdownEvent] { events.filter { $0.id != pinned?.id } }
+    private var pinned: CountdownEvent? { mainEvent ?? events.first { $0.pinned } ?? events.first }
+    private var others: [CountdownEvent] {
+        if let listEvents { return Array(listEvents.filter { $0.id != pinned?.id }.prefix(4)) }
+        return events.filter { $0.id != pinned?.id }
+    }
 
     var body: some View {
         Group {
@@ -61,8 +66,8 @@ struct CountdownFaceView: View {
     }
 
     private var list: some View {
-        VStack(alignment: .leading, spacing: big ? 18 : 14) {
-            ForEach(Array(others.prefix(big ? 5 : 3))) { event in
+        VStack(alignment: .leading, spacing: big ? 18 : (others.count > 3 ? 10 : 14)) {
+            ForEach(Array(others.prefix(big ? 5 : 4))) { event in
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(event.name)

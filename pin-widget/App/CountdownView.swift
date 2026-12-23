@@ -80,8 +80,12 @@ struct CountdownView: View {
                 .padding(18)
                 .frame(height: 168)
                 .background {
-                    LinearGradient(colors: [.indigo, .blue, .teal],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    if let bg = library.backgroundColor {
+                        bg
+                    } else {
+                        LinearGradient(colors: [.indigo, .blue, .teal],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
                 }
                 .clipShape(.rect(cornerRadius: 34))
                 .accessibilityLabel("倒计时小组件预览")

@@ -25,17 +25,22 @@ struct EditorView: View {
                     }
                 }
 
-                Section("外观") {
+                Section {
                     choice("大小", $library.look.size)
                     choice("粗细", $library.look.weight)
                     Picker("字体", selection: $library.look.face) {
                         ForEach(Look.Face.allCases, id: \.self) { Text(Self.label($0.rawValue)).tag($0) }
                     }
                     choice("文字颜色", $library.look.ink)
+                    backgroundRow
+                } header: {
+                    Text("外观")
+                } footer: {
+                    Text("小组件背景默认透明，选纯色后日历和倒计时都用这个色。长按倒计时小组件编辑，可选左边和右边显示哪些。")
                 }
 
                 Section {
-                    Text("版本 3.44")
+                    Text("版本 3.45")
                         .font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .listRowBackground(Color.clear)
@@ -44,6 +49,43 @@ struct EditorView: View {
             .navigationTitle("快捷跳转")
             .navigationBarTitleDisplayMode(.inline)
         }
+    }
+
+    /// 小组件背景色：透明（默认）/ 几个纯色 / 自选色，存 Library.background。
+    private static let backgrounds: [(String, String?)] = [
+        ("透明", nil), ("白", "#FFFFFF"), ("黑", "#000000"), ("蓝", "#2F6FDE"),
+        ("粉", "#F7A8B8"), ("紫", "#7C6BD9"), ("橙", "#F59E42"), ("绿", "#3FA46A"),
+    ]
+
+    private var backgroundRow: some View {
+        LabeledContent("小组件背景") {
+            HStack(spacing: 8) {
+                ForEach(Array(Self.backgrounds.enumerated()), id: \.offset) { _, item in
+                    let (name, hex) = item
+                    Button { library.background = hex } label: {
+                        ZStack {
+                            Circle().fill(hex.flatMap { Color(hex: $0) } ?? Color.clear)
+                            if hex == nil {
+                                Image(systemName: "slash.circle").foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(width: 26, height: 26)
+                        .overlay(Circle().stroke(
+                            library.background == hex ? Color.accentColor : Color.secondary.opacity(0.35),
+                            lineWidth: library.background == hex ? 2.5 : 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(name)
+                }
+                ColorPicker("自选颜色", selection: customBackground, supportsOpacity: false)
+                    .labelsHidden().frame(width: 26, height: 26)
+            }
+        }
+    }
+
+    private var customBackground: Binding<Color> {
+        .init(get: { library.backgroundColor ?? .white },
+              set: { library.background = $0.hexString })
     }
 
     /// 显示开关：存档里 nil 按开，拨动后写实值，组件读同一份 Library。
@@ -86,7 +128,11 @@ private struct Preview: View {
             .padding(18)
             .frame(height: 168)
             .background {
-                LinearGradient(colors: Self.wallpapers[wallpaper], startPoint: .topLeading, endPoint: .bottomTrailing)
+                if let bg = library.backgroundColor {
+                    bg
+                } else {
+                    LinearGradient(colors: Self.wallpapers[wallpaper], startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
             }
             .clipShape(.rect(cornerRadius: 34))
             .contentShape(Rectangle())

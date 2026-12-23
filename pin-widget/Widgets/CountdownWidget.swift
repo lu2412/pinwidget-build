@@ -1,26 +1,108 @@
-// 倒计时小组件（v3.42 新增）：照用户「数天数」照片，左置顶大数字、右列其它事件。
-// 数据存 App Group（Library.countdowns），主 App 倒计时页增删改；点按开主 App。
+// 倒计时小组件（v3.42 新增，v3.45 改可配置）：照用户「数天数」照片，
+// 左置顶大数字、右列其它事件；长按→编辑小组件可选左侧（主）一个、
+// 右侧列表最多 4 条，事件来自 App Group 里主 App 存的倒计时。
+// 没配置时默认照旧（置顶左、其它右）。点按开主 App。
+import AppIntents
 import SwiftUI
 import WidgetKit
+
+/// 编辑小组件里可选的倒计时事件（读 App Group 的 library.events）。
+struct CountdownEventEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "倒计时"
+    static var defaultQuery = CountdownEventQuery()
+
+    var id: String
+    var name: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)")
+    }
+
+    init(event: CountdownEvent) {
+        id = event.id.uuidString
+        name = event.name
+    }
+}
+
+struct CountdownEventQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [CountdownEventEntity] {
+        let events = Library.load().events
+        return identifiers.compactMap { id in
+            events.first { $0.id.uuidString == id }.map(CountdownEventEntity.init)
+        }
+    }
+
+    func suggestedEntities() async throws -> [CountdownEventEntity] {
+        Library.load().events.map(CountdownEventEntity.init)
+    }
+
+    func defaultResult() async -> CountdownEventEntity? {
+        let events = Library.load().events
+        return (events.first { $0.pinned } ?? events.first).map(CountdownEventEntity.init)
+    }
+}
+
+struct CountdownConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "倒计时"
+    static var description = IntentDescription("左侧显示一个倒计时，右侧显示倒计时列表。")
+
+    @Parameter(title: "左侧（主）")
+    var main: CountdownEventEntity?
+
+    @Parameter(title: "右侧（最多4条）")
+    var list: [CountdownEventEntity]?
+
+    init() {}
+}
 
 struct CountdownEntry: TimelineEntry {
     var date = Date.now
     var library = Library()
+    var mainID: String?
+    var listIDs: [String] = []
+
+    /// 配置选的左侧事件；没选或事件已删，退回置顶那个（脸里处理）。
+    var mainEvent: CountdownEvent? {
+        guard let mainID else { return nil }
+        return library.events.first { $0.id.uuidString == mainID }
+    }
+
+    /// 配置选的右侧列表（按所选顺序、最多 4 条）；没选退回其它全部。
+    var listEvents: [CountdownEvent]? {
+        guard !listIDs.isEmpty else { return nil }
+        return Array(listIDs.compactMap { id in
+            library.events.first { $0.id.uuidString == id }
+        }.prefix(4))
+    }
 }
 
-struct CountdownProvider: TimelineProvider {
-    func placeholder(in context: Context) -> CountdownEntry { CountdownEntry(library: Library.load()) }
-    func getSnapshot(in context: Context, completion: @escaping (CountdownEntry) -> Void) {
-        completion(CountdownEntry(library: Library.load()))
+struct CountdownProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> CountdownEntry {
+        CountdownEntry(library: Library.load())
     }
+
+    func snapshot(for configuration: CountdownConfigIntent, in context: Context) async -> CountdownEntry {
+        entry(for: configuration)
+    }
+
     /// 今天加接下来两个午夜，天数靠午夜 entry 减一，之后 atEnd 续排。
-    func getTimeline(in context: Context, completion: @escaping (Timeline<CountdownEntry>) -> Void) {
-        let library = Library.load()
+    func timeline(for configuration: CountdownConfigIntent, in context: Context) async -> Timeline<CountdownEntry> {
+        let first = entry(for: configuration)
         let today = Calendar.current.startOfDay(for: .now)
-        let entries = [CountdownEntry(library: library)] + (1...2).compactMap {
+        let entries = [first] + (1...2).compactMap {
             Calendar.current.date(byAdding: .day, value: $0, to: today)
-        }.map { CountdownEntry(date: $0, library: library) }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        }.map { date in
+            var next = first
+            next.date = date
+            return next
+        }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+
+    private func entry(for configuration: CountdownConfigIntent) -> CountdownEntry {
+        CountdownEntry(library: Library.load(),
+                       mainID: configuration.main?.id,
+                       listIDs: configuration.list?.map(\.id) ?? [])
     }
 }
 
@@ -34,19 +116,23 @@ struct CountdownWidgetView: View {
                           look: entry.library.look,
                           date: entry.date,
                           big: family != .systemMedium,
-                          flat: mode != .fullColor)
+                          flat: mode != .fullColor,
+                          mainEvent: entry.mainEvent,
+                          listEvents: entry.listEvents)
             .unredacted()
-            .containerBackground(for: .widget) { Color.clear }
+            .containerBackground(for: .widget) { entry.library.backgroundColor ?? Color.clear }
     }
 }
 
 struct CountdownWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "countdown", provider: CountdownProvider()) {
+        AppIntentConfiguration(kind: "countdown",
+                               intent: CountdownConfigIntent.self,
+                               provider: CountdownProvider()) {
             CountdownWidgetView(entry: $0)
         }
         .configurationDisplayName("倒计时")
-        .description("左边置顶的那个大数字，右边其它事件还有几天。")
-        .supportedFamilies([.systemMedium, .systemLarge]) // v3.44 降部署 17 用普通机器编译，超大竖版是 iOS 27 独有尺寸、Xcode 26 SDK 无此符号，去掉
+        .description("左边一个倒计时大数字，右边列表。长按编辑可选显示哪些。")
+        .supportedFamilies([.systemMedium, .systemLarge]) // v3.44 降部署 17，超大竖版是 iOS 27 独有尺寸、Xcode 26 SDK 无此符号，去掉
     }
 }
