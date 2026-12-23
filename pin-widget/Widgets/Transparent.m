@@ -4,6 +4,12 @@
 // be turned off here. Don't add containerBackgroundRemovable(false): the glass stays, and the widget
 // loses its Clear/Tinted (accented) support.
 //
+// v3.46: the main app can pick a solid widget background colour (Library.background in the
+// App Group). When one is set the descriptor must say opaque (0), otherwise the system keeps
+// the transparent glass and containerBackground never shows (v3.45 on-device: colour picked,
+// widget stayed transparent blur). No colour picked = transparent (1) as before. The views
+// also paint the colour full-bleed as a backstop, since the system may cache the descriptor.
+//
 // WidgetKit describes each widget to the system with a CHSWidgetDescriptor. The descriptor
 // has a background style that Apple uses for its own widgets but has no public API for:
 //   0 = opaque, 1 = transparent (clear), 2 = blur.
@@ -15,7 +21,6 @@
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 
-static const int64_t kTransparentStyle = 1;
 static void (*originalEncode)(id, SEL, NSCoder *);
 
 static BOOL setRaw(id object, const char *name, const void *value, size_t size) {
@@ -25,8 +30,21 @@ static BOOL setRaw(id object, const char *name, const void *value, size_t size) 
     return YES;
 }
 
+/// YES when the main app saved a solid background colour in the shared library.
+static BOOL hasSolidBackground(void) {
+    NSString *group = NSBundle.mainBundle.infoDictionary[@"PlainGroup"];
+    if (![group isKindOfClass:NSString.class] || group.length == 0) return NO;
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:group];
+    NSData *data = [defaults dataForKey:@"library"];
+    if (!data) return NO;
+    NSDictionary *library = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    NSString *background = [library isKindOfClass:NSDictionary.class] ? library[@"background"] : nil;
+    return [background isKindOfClass:NSString.class] && background.length > 0;
+}
+
 static void transparentEncode(id self, SEL _cmd, NSCoder *coder) {
-    BOOL styled = setRaw(self, "_preferredBackgroundStyle", &kTransparentStyle, sizeof kTransparentStyle);
+    int64_t style = hasSolidBackground() ? 0 : 1;
+    BOOL styled = setRaw(self, "_preferredBackgroundStyle", &style, sizeof style);
     if (!styled) NSLog(@"[Plain] transparent style unavailable");
     originalEncode(self, _cmd, coder);
 }

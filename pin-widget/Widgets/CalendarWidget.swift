@@ -31,16 +31,19 @@ struct CalendarWidgetView: View {
     let entry: CalendarEntry
 
     var body: some View {
-        CalendarFaceView(look: entry.library.look,
-                         showSeconds: entry.library.showsSeconds,
-                         showLunar: entry.library.showsLunar,
-                         showHoliday: entry.library.showsHoliday,
-                         date: entry.date,
-                         big: family != .systemMedium,
-                         flat: mode != .fullColor)
-            .unredacted()
-            .containerBackground(for: .widget) { entry.library.backgroundColor ?? Color.clear }
-            .widgetURL(URL(string: "calshow://")) // 点按开系统日历
+        ZStack {
+            if let bg = entry.library.backgroundColor { bg.ignoresSafeArea() }
+            CalendarFaceView(look: entry.library.look,
+                             showSeconds: entry.library.showsSeconds,
+                             showLunar: entry.library.showsLunar,
+                             showHoliday: entry.library.showsHoliday,
+                             date: entry.date,
+                             big: family != .systemMedium,
+                             flat: mode != .fullColor)
+        }
+        .unredacted()
+        .containerBackground(for: .widget) { entry.library.backgroundColor ?? Color.clear }
+        .widgetURL(URL(string: "calshow://")) // 点按开系统日历
     }
 }
 

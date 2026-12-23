@@ -36,10 +36,6 @@ struct CountdownEventQuery: EntityQuery {
         Library.load().events.map(CountdownEventEntity.init)
     }
 
-    func defaultResult() async -> CountdownEventEntity? {
-        let events = Library.load().events
-        return (events.first { $0.pinned } ?? events.first).map(CountdownEventEntity.init)
-    }
 }
 
 struct CountdownConfigIntent: WidgetConfigurationIntent {
@@ -59,7 +55,7 @@ struct CountdownEntry: TimelineEntry {
     var date = Date.now
     var library = Library()
     var mainID: String?
-    var listIDs: [String] = []
+    var listIDs: [String]? // nil=从没配置过右侧，[]=配置过且右侧清空，两者不能混
 
     /// 配置选的左侧事件；没选或事件已删，退回置顶那个（脸里处理）。
     var mainEvent: CountdownEvent? {
@@ -67,10 +63,9 @@ struct CountdownEntry: TimelineEntry {
         return library.events.first { $0.id.uuidString == mainID }
     }
 
-    /// 配置选的右侧列表（按所选顺序、最多 4 条）；没选退回其它全部。
-    var listEvents: [CountdownEvent]? {
-        guard !listIDs.isEmpty else { return nil }
-        return Array(listIDs.compactMap { id in
+    /// 配置选的右侧列表（按所选顺序、最多 4 条）；没选/清空就是空，不默认塞其它。
+    var listEvents: [CountdownEvent] {
+        Array((listIDs ?? []).compactMap { id in
             library.events.first { $0.id.uuidString == id }
         }.prefix(4))
     }
@@ -102,7 +97,7 @@ struct CountdownProvider: AppIntentTimelineProvider {
     private func entry(for configuration: CountdownConfigIntent) -> CountdownEntry {
         CountdownEntry(library: Library.load(),
                        mainID: configuration.main?.id,
-                       listIDs: configuration.list?.map(\.id) ?? [])
+                       listIDs: configuration.list?.map(\.id))
     }
 }
 
@@ -112,15 +107,21 @@ struct CountdownWidgetView: View {
     let entry: CountdownEntry
 
     var body: some View {
-        CountdownFaceView(events: entry.library.events,
-                          look: entry.library.look,
-                          date: entry.date,
-                          big: family != .systemMedium,
-                          flat: mode != .fullColor,
-                          mainEvent: entry.mainEvent,
-                          listEvents: entry.listEvents)
-            .unredacted()
-            .containerBackground(for: .widget) { entry.library.backgroundColor ?? Color.clear }
+        ZStack {
+            // 选了纯色就在脸底铺满色块：透明 descriptor 下 containerBackground
+            // 会被系统玻璃盖掉，光靠它变不了色（v3.45 真机实证）。
+            if let bg = entry.library.backgroundColor { bg.ignoresSafeArea() }
+            CountdownFaceView(events: entry.library.events,
+                              look: entry.library.look,
+                              date: entry.date,
+                              big: family != .systemMedium,
+                              flat: mode != .fullColor,
+                              mainEvent: entry.mainEvent,
+                              listEvents: entry.listEvents,
+                              usesSelection: true)
+        }
+        .unredacted()
+        .containerBackground(for: .widget) { entry.library.backgroundColor ?? Color.clear }
     }
 }
 

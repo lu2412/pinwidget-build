@@ -9,8 +9,9 @@ struct CountdownFaceView: View {
     var date = Date.now
     var big = false   // 中号 false，大号/超大号 true
     var flat = false
-    var mainEvent: CountdownEvent? = nil  // 长按编辑选的左侧（主），nil=置顶那个
-    var listEvents: [CountdownEvent]? = nil // 长按编辑选的右侧列表，nil=其它全部
+    var mainEvent: CountdownEvent? = nil  // 长按编辑选的左侧（主）
+    var listEvents: [CountdownEvent]? = nil // 长按编辑选的右侧列表
+    var usesSelection = false // 组件=true：选什么显示什么、没选不默认塞；主 App 预览=false 照旧置顶+其它
 
     private var ink: Color { look.ink == .white ? .white : .black }
     private var glow: Color {
@@ -21,25 +22,36 @@ struct CountdownFaceView: View {
     private var design: Font.Design {
         [.plain: .default, .narrow: .default, .round: .rounded, .serif: .serif, .mono: .monospaced][look.face]!
     }
-    private var pinned: CountdownEvent? { mainEvent ?? events.first { $0.pinned } ?? events.first }
+    private var pinned: CountdownEvent? {
+        usesSelection ? mainEvent : (mainEvent ?? events.first { $0.pinned } ?? events.first)
+    }
     private var others: [CountdownEvent] {
+        if usesSelection { return Array((listEvents ?? []).filter { $0.id != pinned?.id }.prefix(4)) }
         if let listEvents { return Array(listEvents.filter { $0.id != pinned?.id }.prefix(4)) }
         return events.filter { $0.id != pinned?.id }
     }
 
     var body: some View {
         Group {
-            if let pinned {
+            if pinned != nil || !others.isEmpty {
                 HStack(alignment: .center, spacing: 14) {
-                    main(pinned)
+                    if let pinned {
+                        main(pinned)
+                    } else {
+                        Text("长按编辑小组件\n选择倒计时")
+                            .font(.system(size: 15, weight: weight))
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                     if !others.isEmpty {
                         Divider().overlay(ink.opacity(0.4))
                         list
                     }
                 }
             } else {
-                Text("在快捷跳转里添加倒计时")
+                Text(usesSelection ? "长按编辑小组件，选择倒计时" : "在快捷跳转里添加倒计时")
                     .font(.system(size: 15, weight: weight))
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
