@@ -47,8 +47,8 @@ python3 - "$APP/Info.plist" <<'EOF'
 import plistlib, sys
 d = plistlib.load(open(sys.argv[1], 'rb'))
 assert d['CFBundleIdentifier'] == 'com.donk.pinwidget', d['CFBundleIdentifier']
-assert d['CFBundleShortVersionString'] == '3.49', d['CFBundleShortVersionString']
-assert d['CFBundleVersion'] == '70', d['CFBundleVersion']
+assert d['CFBundleShortVersionString'] == '3.50', d['CFBundleShortVersionString']
+assert d['CFBundleVersion'] == '71', d['CFBundleVersion']
 print('app id/version ok', d['CFBundleIdentifier'], d['CFBundleShortVersionString'], d['CFBundleVersion'])
 EOF
 
@@ -67,26 +67,40 @@ cp 签名说明.txt "$APP/签名说明.txt"
 cp LICENSE-plain.txt "$APP/LICENSE-plain.txt"
 chmod +x "$APP/PinWidget" "$WIDGET_APPEX/PinWidgetExtension" \
   "$APP/PlugIns/PinTodayExtension.appex/PinTodayExtension"
-# App Group ad-hoc 签进主 App 与全部扩展，签完回读校验（老规矩）
-ENT=/tmp/pinwidget-group.entitlements
-cat > "$ENT" <<'EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>com.apple.security.application-groups</key>
-	<array>
-		<string>group.com.donk.pinwidget</string>
-	</array>
-</dict>
-</plist>
-EOF
+# App Group ad-hoc 签进主 App 与全部扩展，签完逐个回读断言（v3.50 强化）。
+# CODE_SIGNING_ALLOWED=NO 编出的包签名无 entitlements 块，用户签名工具
+# 从签名里读能力，读不到就不给 App Group，主 App 与组件共享数据不通
+# （真机实证：新增倒计时组件列表看不到、背景色不变）。主 App 与每个
+# appex 必须各带 entitlements 文件 ad-hoc 签，签完回读
+# com.apple.security.application-groups 在位，缺了构建直接失败。
+# App/Widgets 的 entitlements 模板含 $(PLAIN_GROUP) 变量，先展开再签。
+ENT_APP=/tmp/pinwidget-app.entitlements
+ENT_WIDGET=/tmp/pinwidget-widget.entitlements
+sed 's/$(PLAIN_GROUP)/group.com.donk.pinwidget/' App/Plain.entitlements > "$ENT_APP"
+sed 's/$(PLAIN_GROUP)/group.com.donk.pinwidget/' Widgets/PlainWidgets.entitlements > "$ENT_WIDGET"
+grep -q 'group.com.donk.pinwidget' "$ENT_APP"
+grep -q 'group.com.donk.pinwidget' "$ENT_WIDGET"
 for appex in "$APP"/PlugIns/*.appex; do
+  case "$appex" in
+    *PinWidgetExtension.appex) ENT="$ENT_WIDGET" ;;
+    *) ENT=PinWidget.entitlements ;;
+  esac
   codesign --force --sign - --entitlements "$ENT" "$appex"
 done
-codesign --force --sign - --entitlements "$ENT" "$APP"
-codesign -d --entitlements :- "$APP" 2>/dev/null | grep -q group.com.donk.pinwidget
-codesign -d --entitlements :- "$WIDGET_APPEX" 2>/dev/null | grep -q group.com.donk.pinwidget
+codesign --force --sign - --entitlements "$ENT_APP" "$APP"
+for target in "$APP" "$APP"/PlugIns/*.appex; do
+  if ! codesign -d --entitlements :- "$target" 2>/dev/null \
+      | grep -q 'com.apple.security.application-groups'; then
+    echo "FAIL: no application-groups entitlements in $target" >&2
+    exit 1
+  fi
+  if ! codesign -d --entitlements :- "$target" 2>/dev/null \
+      | grep -q 'group.com.donk.pinwidget'; then
+    echo "FAIL: group.com.donk.pinwidget missing in $target" >&2
+    exit 1
+  fi
+  echo "entitlements ok: $target"
+done
 echo "App Group entitlements embedded (app + all appex)"
 rm -f PinWidget.ipa
 zip -qr PinWidget.ipa Payload

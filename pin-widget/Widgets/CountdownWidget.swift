@@ -1,6 +1,12 @@
 // 倒计时小组件（v3.42 新增，v3.45 改可配置）：照用户「数天数」照片，
 // 左置顶大数字、右列其它事件；长按→编辑小组件可选左侧（主）一个、
-// 右侧列表最多 4 条、背景色。没选不默认塞，右边清空真空。点按开主 App。
+// 右侧列表最多 4 条、背景色。点按开主 App。
+//
+// v3.50 恢复默认：真机实证长按配置整条传不回来（实体/枚举/自定义
+// 名字日期全不行，v3.46–v3.49），用户令「默认的」。配置为空时直接
+// 显示预置三条（左置顶杨雪的生日礼物、右春节+房租，照 v3.44），
+// 不再显示提示文案；配置保留不删，哪天传回来就按选的显示。
+// 背景默认透明，只认配置里选的。
 //
 // v3.48 自带配置：重签后 App Group entitlement 可能被去掉，主 App 与扩展
 // 读不到同一份 library（v3.47 真机：选了无显示、背景色无变化）。实体 id
@@ -14,14 +20,24 @@ import WidgetKit
 struct CountdownEntry: TimelineEntry {
     var date = Date.now
     var library = Library()
-    var mainEvent: CountdownEvent? // 没选就是 nil，脸里显示提示，不默认塞
-    var listEvents: [CountdownEvent] = [] // 没选/清空就是空，不默认塞其它
+    var mainEvent: CountdownEvent? // 配置为空时 provider 塞预置置顶（v3.50）
+    var listEvents: [CountdownEvent] = [] // 配置为空时塞预置其余两条
     var backgroundHex: String? // 已解析的最终背景，nil=透明
 }
 
 struct CountdownProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> CountdownEntry {
-        CountdownEntry(library: Library.load())
+        Self.defaultEntry(library: Library.load())
+    }
+
+    /// 配置为空时的默认脸：预置三条，左置顶、右其余，背景透明。
+    static func defaultEntry(library: Library) -> CountdownEntry {
+        let preset = CountdownEvent.preset
+        return CountdownEntry(
+            library: library,
+            mainEvent: preset.first { $0.pinned } ?? preset.first,
+            listEvents: preset.filter { !$0.pinned },
+            backgroundHex: nil)
     }
 
     func snapshot(for configuration: CountdownConfigIntent, in context: Context) async -> CountdownEntry {
@@ -44,13 +60,8 @@ struct CountdownProvider: AppIntentTimelineProvider {
 
     private func entry(for configuration: CountdownConfigIntent) -> CountdownEntry {
         let library = Library.load()
-        // 配置选了背景（包括透明）就用配置的，没选才用主 App 设置兜底。
-        let hex: String?
-        if let choice = configuration.background {
-            hex = choice.hex
-        } else {
-            hex = library.background
-        }
+        // 背景只认配置里选的，没选默认透明（v3.50，不再用主 App 设置兜底）。
+        let hex = configuration.background?.hex
         // 自定义名字+日期都填了优先显示自定义，清空名字恢复左侧选择。
         var mainEvent = configuration.main?.event
         if let name = configuration.customName?.trimmingCharacters(in: .whitespaces),
@@ -58,10 +69,17 @@ struct CountdownProvider: AppIntentTimelineProvider {
             mainEvent = CountdownEventEntity(
                 event: CountdownEvent(name: name, date: date, pinned: true)).event
         }
+        let listEvents = Array((configuration.list ?? []).map(\.event).prefix(4))
+        // 配置整条没传回来（左右都空）就显示默认三条，不显示提示（v3.50）。
+        if mainEvent == nil && listEvents.isEmpty {
+            var entry = Self.defaultEntry(library: library)
+            entry.backgroundHex = hex
+            return entry
+        }
         return CountdownEntry(
             library: library,
             mainEvent: mainEvent,
-            listEvents: Array((configuration.list ?? []).map(\.event).prefix(4)),
+            listEvents: listEvents,
             backgroundHex: hex)
     }
 }
