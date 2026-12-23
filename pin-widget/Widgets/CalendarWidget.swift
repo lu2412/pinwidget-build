@@ -7,16 +7,6 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-struct CalendarConfigIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "日历"
-    static var description = IntentDescription("左边日期、农历和节假日倒计时，右边整月日历。")
-
-    @Parameter(title: "背景")
-    var background: WidgetBackgroundChoice?
-
-    init() {}
-}
-
 struct CalendarEntry: TimelineEntry {
     var date = Date.now
     var library = Library()
