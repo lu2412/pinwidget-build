@@ -87,8 +87,11 @@ struct CalendarFaceView: View {
 
     /// 方案一简约风（v3.41，用户设计图）：大号日期＋周几胶囊 / 农历与带秒时间同行 /
     /// 细横线 / 日历图标＋距离节日＋大号天数。
+    /// v3.43 左栏上下撑开（用户真机照片：三行挤上半截、下边空三分之一）：
+    /// 日期贴顶、距离行落底与右日历末行对齐，农历秒数与横线在中间由 Spacer 分开；
+    /// 关掉任一开关剩余行仍撑开，不塌回顶部。
     private func left(width: CGFloat) -> some View {
-        return VStack(alignment: .leading, spacing: big ? 8 : 5) {
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: big ? 8 : 6) {
                 Text(dateText)
                     .font(.system(size: big ? 30 : 23, weight: .bold))
@@ -99,6 +102,7 @@ struct CalendarFaceView: View {
                     .background(Capsule().fill(ink.opacity(0.22)))
                     .lineLimit(1).fixedSize()
             }
+            Spacer(minLength: big ? 8 : 5)
             if showLunar || showSeconds {
                 HStack(alignment: .firstTextBaseline, spacing: big ? 10 : 8) {
                     if showLunar {
@@ -111,9 +115,11 @@ struct CalendarFaceView: View {
                     }
                 }
             }
+            Spacer(minLength: big ? 8 : 5)
             if showHoliday {
                 Rectangle().fill(ink.opacity(0.35)).frame(height: 0.5)
                     .padding(.vertical, big ? 2 : 1)
+                Spacer(minLength: big ? 8 : 5)
             }
             if showHoliday, let next = Holidays.next(from: date) {
                 HStack(alignment: .bottom, spacing: big ? 6 : 4) {
@@ -140,10 +146,10 @@ struct CalendarFaceView: View {
             }
         }
         // 中尺寸左边顶部与右边星期行拉齐（星期字在格内居中，左边下移少许对齐字顶）；
-        // 大尺寸左边内容明显短于日历，整体垂直居中，避免上下两组被拉开。
+        // v3.43 大小尺寸都上下撑开满高，距离行落底与右日历末行对齐。
         .padding(.top, big ? 0 : 4)
         .frame(width: width)
-        .frame(maxHeight: .infinity, alignment: big ? .leading : .topLeading)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
     }
 
     /// 带秒时间：从午夜起算的计时文本读作 HH:MM:SS，系统每秒自走，不耗 timeline。
