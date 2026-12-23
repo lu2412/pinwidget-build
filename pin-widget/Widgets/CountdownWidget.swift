@@ -97,13 +97,22 @@ struct CountdownEventQuery: EntityQuery {
 
 struct CountdownConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "倒计时"
-    static var description = IntentDescription("左侧显示一个倒计时，右侧显示倒计时列表。")
+    static var description = IntentDescription("左侧显示一个倒计时，右侧显示倒计时列表。软件里新增的选不到时，填自定义名字和日期。")
 
     @Parameter(title: "左侧（主）")
     var main: CountdownEventEntity?
 
     @Parameter(title: "右侧（最多4条）")
     var list: [CountdownEventEntity]?
+
+    // 自定义兜底（v3.48）：主 App 与扩展共享数据不通时，软件里新增的事件
+    // 不会出现在上面的选择列表。名字+日期都填了就显示在左边（盖过左侧选择），
+    // 清空自定义名字恢复用左侧选择。全程不经 App Group。
+    @Parameter(title: "自定义名字")
+    var customName: String?
+
+    @Parameter(title: "自定义日期")
+    var customDate: Date?
 
     @Parameter(title: "背景")
     var background: WidgetBackgroundChoice?
@@ -151,9 +160,16 @@ struct CountdownProvider: AppIntentTimelineProvider {
         } else {
             hex = library.background
         }
+        // 自定义名字+日期都填了优先显示自定义，清空名字恢复左侧选择。
+        var mainEvent = configuration.main?.event
+        if let name = configuration.customName?.trimmingCharacters(in: .whitespaces),
+           !name.isEmpty, let date = configuration.customDate {
+            mainEvent = CountdownEventEntity(
+                event: CountdownEvent(name: name, date: date, pinned: true)).event
+        }
         return CountdownEntry(
             library: library,
-            mainEvent: configuration.main?.event,
+            mainEvent: mainEvent,
             listEvents: Array((configuration.list ?? []).map(\.event).prefix(4)),
             backgroundHex: hex)
     }
