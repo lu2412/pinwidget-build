@@ -40,7 +40,7 @@ struct EditorView: View {
                 }
 
                 Section {
-                    Text("版本 3.46")
+                    Text("版本 3.47")
                         .font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .listRowBackground(Color.clear)

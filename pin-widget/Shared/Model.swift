@@ -63,10 +63,15 @@ struct CountdownEvent: Codable, Identifiable, Hashable {
     }
 
     /// 首次无数据时的预置三条（用户「数天数」照片里的）。
+    /// id 必须写死：预置没落盘前每个进程各生成一份，id 现生成的话
+    /// 编辑小组件里选的 id 与组件进程里的对不上，选了也不出现（v3.46 实证）。
     static let preset: [CountdownEvent] = [
-        .init(name: "杨雪的生日礼物🎂", date: day(2026, 12, 20), pinned: true),
-        .init(name: "2027年假期春节", date: day(2027, 1, 28)),
-        .init(name: "房租", date: day(2027, 2, 12)),
+        .init(id: UUID(uuidString: "A1B2C3D4-0001-4000-8000-000000000001")!,
+              name: "杨雪的生日礼物🎂", date: day(2026, 12, 20), pinned: true),
+        .init(id: UUID(uuidString: "A1B2C3D4-0002-4000-8000-000000000002")!,
+              name: "2027年假期春节", date: day(2027, 1, 28)),
+        .init(id: UUID(uuidString: "A1B2C3D4-0003-4000-8000-000000000003")!,
+              name: "房租", date: day(2027, 2, 12)),
     ]
 }
 
@@ -92,9 +97,21 @@ struct Library: Codable, Hashable {
     static let defaults = UserDefaults(suiteName: group) ?? .standard
 
     static func load() -> Library {
-        guard let data = defaults.data(forKey: "library"),
-              let saved = try? JSONDecoder().decode(Library.self, from: data) else { return Library() }
-        return saved
+        var library: Library
+        if let data = defaults.data(forKey: "library"),
+           let saved = try? JSONDecoder().decode(Library.self, from: data) {
+            library = saved
+        } else {
+            library = Library()
+        }
+        // 预置事件首次读到就落盘：countdowns 为 nil 时 events 只是临时给预置，
+        // 不写回的话主 App/编辑/组件各进程看到的 id 可能对不上（v3.46 实证）。
+        // 删空存的是 [] 不是 nil，不会把预置加回来。
+        if library.countdowns == nil {
+            library.countdowns = CountdownEvent.preset
+            library.save()
+        }
+        return library
     }
 
     func save() {

@@ -55,18 +55,27 @@ struct CountdownEntry: TimelineEntry {
     var date = Date.now
     var library = Library()
     var mainID: String?
+    var mainName: String?
     var listIDs: [String]? // nil=从没配置过右侧，[]=配置过且右侧清空，两者不能混
+    var listNames: [String]?
 
-    /// 配置选的左侧事件；没选或事件已删，退回置顶那个（脸里处理）。
+    /// 先按 id 找，找不到按名字兜底一次（旧版预置 id 每进程现生成、
+    /// 存下的选择 id 已对不上时，靠名字把选的那条找回来，不静默变提示）。
+    private func event(id: String, name: String?) -> CountdownEvent? {
+        library.events.first { $0.id.uuidString == id }
+            ?? name.flatMap { n in library.events.first { $0.name == n } }
+    }
+
+    /// 配置选的左侧事件；没选就是 nil，脸里显示提示，不默认塞。
     var mainEvent: CountdownEvent? {
         guard let mainID else { return nil }
-        return library.events.first { $0.id.uuidString == mainID }
+        return event(id: mainID, name: mainName)
     }
 
     /// 配置选的右侧列表（按所选顺序、最多 4 条）；没选/清空就是空，不默认塞其它。
     var listEvents: [CountdownEvent] {
-        Array((listIDs ?? []).compactMap { id in
-            library.events.first { $0.id.uuidString == id }
+        Array((listIDs ?? []).enumerated().compactMap { index, id in
+            event(id: id, name: listNames.flatMap { index < $0.count ? $0[index] : nil })
         }.prefix(4))
     }
 }
@@ -97,7 +106,9 @@ struct CountdownProvider: AppIntentTimelineProvider {
     private func entry(for configuration: CountdownConfigIntent) -> CountdownEntry {
         CountdownEntry(library: Library.load(),
                        mainID: configuration.main?.id,
-                       listIDs: configuration.list?.map(\.id))
+                       mainName: configuration.main?.name,
+                       listIDs: configuration.list?.map(\.id),
+                       listNames: configuration.list?.map(\.name))
     }
 }
 
