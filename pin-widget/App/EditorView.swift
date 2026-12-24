@@ -10,7 +10,7 @@ struct EditorView: View {
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
 
                 Section {
-                    Text("版本 3.51")
+                    Text("版本 3.52")
                         .font(.footnote).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .listRowBackground(Color.clear)
