@@ -1,0 +1,38 @@
+name: build-pinwidget-ordinary
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Verify build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f pin-widget/build-mac.sh
+          test -f pin-widget/PinWidget/PinWidgetApp.swift
+          test -f pin-widget/PinWidgetExtension/PinWidgetExtension.swift
+          test -f pin-widget/Info.plist
+          test -f pin-widget/Extension-Info.plist
+          sw_vers
+          xcodebuild -version
+
+      - name: Build unsigned IPA
+        shell: bash
+        run: bash pin-widget/build-mac.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PinWidget-ordinary
+          path: pin-widget/PinWidget.ipa
+          if-no-files-found: error
