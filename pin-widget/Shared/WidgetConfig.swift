@@ -143,12 +143,10 @@ struct CountdownConfigIntent: WidgetConfigurationIntent {
     init() {}
 }
 
+// v3.51 日历组件恢复静态、无配置参数；此类型保留不用，免得动倒计时那套定义。
 struct CalendarConfigIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "日历"
     static var description = IntentDescription("左边日期、农历和节假日倒计时，右边整月日历。")
-
-    @Parameter(title: "背景")
-    var background: WidgetBackgroundChoice?
 
     init() {}
 }

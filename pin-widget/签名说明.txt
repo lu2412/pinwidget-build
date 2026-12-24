@@ -1,4 +1,4 @@
-快捷跳转签名说明（App Group 图标同步）
+日历签名说明（App Group 图标同步）
 
 为什么图标没同步：
 小组件和主 App 靠 App Group（group.com.donk.pinwidget）共享数据。

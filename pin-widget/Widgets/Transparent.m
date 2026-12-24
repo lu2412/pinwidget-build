@@ -4,11 +4,9 @@
 // be turned off here. Don't add containerBackgroundRemovable(false): the glass stays, and the widget
 // loses its Clear/Tinted (accented) support.
 //
-// v3.46: the main app can pick a solid widget background colour (Library.background in the
-// App Group). When one is set the descriptor must say opaque (0), otherwise the system keeps
-// the transparent glass and containerBackground never shows (v3.45 on-device: colour picked,
-// widget stayed transparent blur). No colour picked = transparent (1) as before. The views
-// also paint the colour full-bleed as a backstop, since the system may cache the descriptor.
+// v3.51: the solid background colour setting is deleted (it never took effect on
+// device), so this is unconditional again: always transparent (1), whatever an
+// old saved library still holds. The v3.46 opaque/accented switching is gone.
 //
 // WidgetKit describes each widget to the system with a CHSWidgetDescriptor. The descriptor
 // has a background style that Apple uses for its own widgets but has no public API for:
@@ -30,47 +28,10 @@ static BOOL setRaw(id object, const char *name, const void *value, size_t size) 
     return YES;
 }
 
-/// YES when the main app saved a solid background colour in the shared library.
-static BOOL hasSolidBackground(void) {
-    NSString *group = NSBundle.mainBundle.infoDictionary[@"PlainGroup"];
-    if (![group isKindOfClass:NSString.class] || group.length == 0) return NO;
-    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:group];
-    NSData *data = [defaults dataForKey:@"library"];
-    if (!data) return NO;
-    NSDictionary *library = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
-    NSString *background = [library isKindOfClass:NSDictionary.class] ? library[@"background"] : nil;
-    return [background isKindOfClass:NSString.class] && background.length > 0;
-}
-
-/// 选了纯色时把 descriptor 上「背景可移除 / 支持 accented」类布尔关掉：
-/// 桌面 Clear/Tinted 样式走 accented 渲染，containerBackground 被系统换成
-/// 玻璃、内容染白，光改 preferredBackgroundStyle 不够（v3.46 实证预览变橙
-/// 桌面没变）。ivar 名不写死，运行时扫名字带 removable/accented 的布尔位，
-/// 找不到就什么都不做，靠视图层 fullColor 图片垫底。没选色时恢复原样，
-/// 透明玻璃照旧。
-static void setAccentedFlags(id object, BOOL solid) {
-    unsigned int count = 0;
-    Ivar *ivars = class_copyIvarList(object_getClass(object), &count);
-    for (unsigned int i = 0; i < count; i++) {
-        const char *name = ivar_getName(ivars[i]);
-        const char *type = ivar_getTypeEncoding(ivars[i]);
-        if (!name || !type || (type[0] != 'B' && type[0] != 'c')) continue;
-        NSString *key = [NSString stringWithUTF8String:name].lowercaseString;
-        if ([key containsString:@"emovable"] || [key containsString:@"ccented"]) {
-            BOOL value = !solid;
-            memcpy((uint8_t *)(__bridge void *)object + ivar_getOffset(ivars[i]),
-                   &value, sizeof value);
-        }
-    }
-    free(ivars);
-}
-
 static void transparentEncode(id self, SEL _cmd, NSCoder *coder) {
-    BOOL solid = hasSolidBackground();
-    int64_t style = solid ? 0 : 1;
+    int64_t style = 1; // transparent, always
     BOOL styled = setRaw(self, "_preferredBackgroundStyle", &style, sizeof style);
     if (!styled) NSLog(@"[Plain] transparent style unavailable");
-    setAccentedFlags(self, solid);
     originalEncode(self, _cmd, coder);
 }
 
