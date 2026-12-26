@@ -1,4 +1,4 @@
-// 主 App 页面（v3.53：用户令界面内改为计算器，照其照片样式；
+// 主 App 页面（v3.54：实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
 // 小组件功能不动，仍是日历组件固定默认样子、透明背景）。
 import SwiftUI
 import UIKit
@@ -6,6 +6,31 @@ import UIKit
 struct EditorView: View {
     @State private var expression = ""
     @State private var justEvaluated = false
+    @State private var history: [String] = UserDefaults.standard.stringArray(forKey: "calcHistory") ?? []
+    @State private var showHistory = false
+    @State private var copied = false
+
+    private var liveResult: String? {
+        var text = expression
+        while let last = text.last, "+-×/(".contains(last) { text.removeLast() }
+        let open = text.filter { $0 == "(" }.count
+        let close = text.filter { $0 == ")" }.count
+        if open > close { text += String(repeating: ")", count: open - close) }
+        guard !text.isEmpty, let value = Calculator.evaluate(text) else { return nil }
+        return Calculator.format(value)
+    }
+
+    private var coloredExpression: AttributedString {
+        var result = AttributedString()
+        for char in expression {
+            var part = AttributedString(String(char))
+            if "+-×/%()".contains(char) {
+                part.foregroundColor = Color(red: 0.20, green: 0.78, blue: 0.35)
+            }
+            result += part
+        }
+        return result
+    }
 
     private let rows: [[Key]] = [
         [.text("("), .text(")"), .text("%"), .op("/")],
@@ -17,30 +42,69 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("版本 3.53")
+                Text("版本 3.54")
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
+                Button {
+                    showHistory = true
+                } label: {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color(red: 0.20, green: 0.78, blue: 0.35))
+                }
+                .accessibilityLabel("历史记录")
             }
             .padding(.horizontal, 24).padding(.top, 8)
 
             Spacer()
 
-            HStack(alignment: .bottom) {
-                Spacer()
-                Text(expression.isEmpty ? " " : expression)
-                    .font(.system(size: 44, weight: .regular))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.4)
-                    .multilineTextAlignment(.trailing)
-                Button {
-                    backspace()
-                } label: {
-                    Image(systemName: "delete.left")
-                        .font(.system(size: 26))
-                        .foregroundStyle(.primary)
-                        .frame(width: 52, height: 52)
+            VStack(alignment: .trailing, spacing: 10) {
+                if let liveResult {
+                    Button {
+                        UIPasteboard.general.string = liveResult
+                        copied = true
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 14) {
+                            Text("=")
+                                .font(.system(size: 40))
+                                .foregroundStyle(.secondary)
+                            Text(liveResult)
+                                .font(.system(size: 72, weight: .regular))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.35)
+                                .foregroundStyle(.primary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("结果 \(liveResult)，点按复制")
+                    Divider()
                 }
-                .accessibilityLabel("删除")
+                HStack(alignment: .center) {
+                    Spacer()
+                    if copied {
+                        Text("已复制").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Text(expression.isEmpty ? AttributedString(" ") : coloredExpression)
+                        .font(.system(size: 36, weight: .regular))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.4)
+                        .multilineTextAlignment(.trailing)
+                    Button {
+                        backspace()
+                    } label: {
+                        Image(systemName: "delete.left")
+                            .font(.system(size: 26))
+                            .foregroundStyle(.primary)
+                            .frame(width: 52, height: 52)
+                    }
+                    .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                        expression = ""
+                        justEvaluated = false
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    })
+                    .accessibilityLabel("删除，长按清空")
+                }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 16)
@@ -67,6 +131,33 @@ struct EditorView: View {
             .padding(.bottom, 24)
         }
         .background(Color(.systemBackground))
+        .sheet(isPresented: $showHistory) {
+            NavigationStack {
+                List {
+                    if history.isEmpty {
+                        Text("暂无记录").foregroundStyle(.secondary)
+                    }
+                    ForEach(history, id: \.self) { item in
+                        Button(item) {
+                            expression = item.components(separatedBy: " = ").first ?? item
+                            justEvaluated = false
+                            showHistory = false
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                }
+                .navigationTitle("历史记录")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("清空") {
+                            history = []
+                            UserDefaults.standard.removeObject(forKey: "calcHistory")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func keyButton(_ key: Key, width: CGFloat) -> some View {
@@ -83,11 +174,18 @@ struct EditorView: View {
     }
 
     private func tap(_ key: Key) {
+        copied = false
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         switch key {
         case .equals:
             if let value = Calculator.evaluate(expression) {
-                expression = Calculator.format(value)
+                let result = Calculator.format(value)
+                if expression != result {
+                    history.insert("\(expression) = \(result)", at: 0)
+                    history = Array(history.prefix(50))
+                    UserDefaults.standard.set(history, forKey: "calcHistory")
+                }
+                expression = result
                 justEvaluated = true
             }
         case .op(let symbol):

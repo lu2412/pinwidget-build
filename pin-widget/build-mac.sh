@@ -47,8 +47,8 @@ python3 - "$APP/Info.plist" <<'EOF'
 import plistlib, sys
 d = plistlib.load(open(sys.argv[1], 'rb'))
 assert d['CFBundleIdentifier'] == 'com.donk.pinwidget', d['CFBundleIdentifier']
-assert d['CFBundleShortVersionString'] == '3.53', d['CFBundleShortVersionString']
-assert d['CFBundleVersion'] == '74', d['CFBundleVersion']
+assert d['CFBundleShortVersionString'] == '3.54', d['CFBundleShortVersionString']
+assert d['CFBundleVersion'] == '75', d['CFBundleVersion']
 print('app id/version ok', d['CFBundleIdentifier'], d['CFBundleShortVersionString'], d['CFBundleVersion'])
 EOF
 
