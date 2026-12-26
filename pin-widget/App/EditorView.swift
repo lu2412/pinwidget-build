@@ -1,4 +1,4 @@
-// 主 App 页面（v3.58：按钮正圆细边微影＋纸带方键风格（方键、纸带历史、AC/±）；上滑清空、多主题；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
+// 主 App 页面（v3.59：修等号错位（0 键左内边距撑宽）；按钮正圆细边微影＋纸带方键风格（方键、纸带历史、AC/±）；上滑清空、多主题；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
 // 小组件功能不动，仍是日历组件固定默认样子、透明背景）。
 import SwiftUI
 import UIKit
@@ -56,7 +56,7 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("版本 3.58")
+                Text("版本 3.59")
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
                 Button {
@@ -279,7 +279,7 @@ struct EditorView: View {
                 .foregroundStyle(keyForeground(key))
                 .frame(width: width, height: theme.square ? 68 : diameter,
                        alignment: leadingZero ? .leading : .center)
-                .padding(.leading, leadingZero ? 30 : 0)
+                .offset(x: leadingZero ? 30 : 0)
                 .background(keyBackground(key), in: keyShape)
                 .overlay(keyShape.stroke(Color.primary.opacity(theme.square ? 0 : 0.08), lineWidth: 0.5))
                 .shadow(color: .black.opacity(theme.square ? 0 : 0.08), radius: 4, y: 2)
