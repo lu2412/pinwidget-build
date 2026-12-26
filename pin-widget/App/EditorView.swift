@@ -153,18 +153,18 @@ struct EditorView: View {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                         HStack(spacing: 18) {
                             ForEach(row, id: \.label) { key in
-                                keyButton(key, width: unit)
+                                keyButton(key, width: unit, diameter: unit)
                             }
                         }
                     }
                     HStack(spacing: 18) {
-                        keyButton(.text("0"), width: unit * 2 + 18, leadingZero: true)
-                        keyButton(.text("."), width: unit)
-                        keyButton(.equals, width: unit)
+                        keyButton(.text("0"), width: unit * 2 + 18, diameter: unit, leadingZero: true)
+                        keyButton(.text("."), width: unit, diameter: unit)
+                        keyButton(.equals, width: unit, diameter: unit)
                     }
                 }
             }
-            .frame(height: ((UIScreen.main.bounds.width - 40 - 54) / 4) * 5 + 18 * 4)
+            .frame(height: ((UIScreen.main.bounds.width - 48 - 54) / 4) * 5 + 18 * 4)
             .padding(.horizontal, 24)
             .padding(.bottom, 28)
         }
@@ -242,7 +242,7 @@ struct EditorView: View {
             Text(key.label)
                 .font(.system(size: 32, weight: .regular))
                 .foregroundStyle(key == .text(key.label) ? theme.keyText : Color.white)
-                .frame(width: width, height: (UIScreen.main.bounds.width - 40 - 54) / 4,
+                .frame(width: width, height: diameter,
                        alignment: leadingZero ? .leading : .center)
                 .padding(.leading, leadingZero ? 30 : 0)
                 .background(keyBackground(key), in: Capsule())
