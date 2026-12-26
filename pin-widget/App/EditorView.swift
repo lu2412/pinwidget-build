@@ -1,4 +1,4 @@
-// 主 App 页面（v3.55：上滑清空；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
+// 主 App 页面（v3.56：上滑清空、多主题；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
 // 小组件功能不动，仍是日历组件固定默认样子、透明背景）。
 import SwiftUI
 import UIKit
@@ -9,6 +9,10 @@ struct EditorView: View {
     @State private var history: [String] = UserDefaults.standard.stringArray(forKey: "calcHistory") ?? []
     @State private var showHistory = false
     @State private var copied = false
+    @State private var showThemes = false
+    @AppStorage("calcTheme") private var themeIndex = 0
+
+    private var theme: CalcTheme { CalcTheme.all[min(max(themeIndex, 0), CalcTheme.all.count - 1)] }
 
     private var liveResult: String? {
         var text = expression
@@ -25,7 +29,7 @@ struct EditorView: View {
         for char in expression {
             var part = AttributedString(String(char))
             if "+-×/%()".contains(char) {
-                part.foregroundColor = Color(red: 0.20, green: 0.78, blue: 0.35)
+                part.foregroundColor = theme.accent
             }
             result += part
         }
@@ -42,15 +46,23 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("版本 3.55")
+                Text("版本 3.56")
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
+                Button {
+                    showThemes = true
+                } label: {
+                    Image(systemName: "paintpalette")
+                        .font(.system(size: 22))
+                        .foregroundStyle(theme.accent)
+                }
+                .accessibilityLabel("主题")
                 Button {
                     showHistory = true
                 } label: {
                     Image(systemName: "clock.arrow.circlepath")
                         .font(.system(size: 22))
-                        .foregroundStyle(Color(red: 0.20, green: 0.78, blue: 0.35))
+                        .foregroundStyle(theme.accent)
                 }
                 .accessibilityLabel("历史记录")
             }
@@ -73,7 +85,7 @@ struct EditorView: View {
                                 .font(.system(size: 72, weight: .regular))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.35)
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(theme.text)
                         }
                     }
                     .buttonStyle(.plain)
@@ -90,15 +102,41 @@ struct EditorView: View {
                         .lineLimit(2)
                         .minimumScaleFactor(0.4)
                         .multilineTextAlignment(.trailing)
+                        .foregroundStyle(theme.text)
                     Button {
                         backspace()
                     } label: {
                         Image(systemName: "delete.left")
                             .font(.system(size: 26))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(theme.text)
                             .frame(width: 52, height: 52)
                     }
-                    .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+                    .sheet(isPresented: $showThemes) {
+            NavigationStack {
+                List {
+                    ForEach(Array(CalcTheme.all.enumerated()), id: \.offset) { index, item in
+                        Button {
+                            themeIndex = index
+                            showThemes = false
+                        } label: {
+                            HStack(spacing: 12) {
+                                Circle().fill(item.accent).frame(width: 26, height: 26)
+                                Circle().fill(item.equals).frame(width: 26, height: 26)
+                                Text(item.name).foregroundStyle(.primary)
+                                Spacer()
+                                if index == themeIndex {
+                                    Image(systemName: "checkmark").foregroundStyle(item.accent)
+                                }
+                            }
+                        }
+                    }
+                }
+                .navigationTitle("主题")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium])
+        }
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
                         expression = ""
                         justEvaluated = false
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
@@ -130,7 +168,32 @@ struct EditorView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
-        .background(Color(.systemBackground))
+        .background(theme.background)
+        .sheet(isPresented: $showThemes) {
+            NavigationStack {
+                List {
+                    ForEach(Array(CalcTheme.all.enumerated()), id: \.offset) { index, item in
+                        Button {
+                            themeIndex = index
+                            showThemes = false
+                        } label: {
+                            HStack(spacing: 12) {
+                                Circle().fill(item.accent).frame(width: 26, height: 26)
+                                Circle().fill(item.equals).frame(width: 26, height: 26)
+                                Text(item.name).foregroundStyle(.primary)
+                                Spacer()
+                                if index == themeIndex {
+                                    Image(systemName: "checkmark").foregroundStyle(item.accent)
+                                }
+                            }
+                        }
+                    }
+                }
+                .navigationTitle("主题")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium])
+        }
         .simultaneousGesture(
             DragGesture(minimumDistance: 40)
                 .onEnded { value in
@@ -178,11 +241,19 @@ struct EditorView: View {
         } label: {
             Text(key.label)
                 .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(key.foreground)
+                .foregroundStyle(key == .text(key.label) ? theme.keyText : Color.white)
                 .frame(width: width, height: 82)
-                .background(key.background, in: Capsule())
+                .background(keyBackground(key), in: Capsule())
         }
         .buttonStyle(.plain)
+    }
+
+    private func keyBackground(_ key: Key) -> Color {
+        switch key {
+        case .text: return theme.keyBackground
+        case .op: return theme.accent
+        case .equals: return theme.equals
+        }
     }
 
     private func tap(_ key: Key) {
@@ -235,20 +306,6 @@ private enum Key: Hashable {
         }
     }
 
-    var background: Color {
-        switch self {
-        case .text: return Color(.systemGray5)
-        case .op: return Color(red: 0.20, green: 0.78, blue: 0.35)
-        case .equals: return Color(red: 1.0, green: 0.23, blue: 0.19)
-        }
-    }
-
-    var foreground: Color {
-        switch self {
-        case .text: return .primary
-        case .op, .equals: return .white
-        }
-    }
 }
 
 /// 表达式求值：+ - × /、括号、百分号（后缀，50% = 0.5）、一元负号。
@@ -340,4 +397,46 @@ private enum Calculator {
             index < chars.count ? chars[index] : nil
         }
     }
+}
+
+private struct CalcTheme {
+    let name: String
+    let accent: Color
+    let equals: Color
+    let background: Color
+    let keyBackground: Color
+    let keyText: Color
+    let text: Color
+
+    static let all: [CalcTheme] = [
+        CalcTheme(name: "经典绿红", accent: Color(red: 0.20, green: 0.78, blue: 0.35),
+                  equals: Color(red: 1.0, green: 0.23, blue: 0.19),
+                  background: Color(.systemBackground), keyBackground: Color(.systemGray5),
+                  keyText: .primary, text: .primary),
+        CalcTheme(name: "天空蓝", accent: Color(red: 0.0, green: 0.48, blue: 1.0),
+                  equals: Color(red: 0.35, green: 0.34, blue: 0.84),
+                  background: Color(.systemBackground), keyBackground: Color(.systemGray5),
+                  keyText: .primary, text: .primary),
+        CalcTheme(name: "葡萄紫", accent: Color(red: 0.69, green: 0.32, blue: 0.87),
+                  equals: Color(red: 1.0, green: 0.18, blue: 0.33),
+                  background: Color(.systemBackground), keyBackground: Color(.systemGray5),
+                  keyText: .primary, text: .primary),
+        CalcTheme(name: "活力橙", accent: Color(red: 1.0, green: 0.58, blue: 0.0),
+                  equals: Color(red: 1.0, green: 0.23, blue: 0.19),
+                  background: Color(.systemBackground), keyBackground: Color(.systemGray5),
+                  keyText: .primary, text: .primary),
+        CalcTheme(name: "樱花粉", accent: Color(red: 1.0, green: 0.41, blue: 0.71),
+                  equals: Color(red: 0.69, green: 0.32, blue: 0.87),
+                  background: Color(.systemBackground), keyBackground: Color(.systemGray5),
+                  keyText: .primary, text: .primary),
+        CalcTheme(name: "深色", accent: Color(red: 0.20, green: 0.78, blue: 0.35),
+                  equals: Color(red: 1.0, green: 0.23, blue: 0.19),
+                  background: .black, keyBackground: Color(white: 0.16),
+                  keyText: .white, text: .white),
+        CalcTheme(name: "深蓝夜", accent: Color(red: 0.25, green: 0.62, blue: 1.0),
+                  equals: Color(red: 1.0, green: 0.42, blue: 0.42),
+                  background: Color(red: 0.04, green: 0.07, blue: 0.16),
+                  keyBackground: Color(red: 0.11, green: 0.16, blue: 0.30),
+                  keyText: .white, text: .white),
+    ]
 }
