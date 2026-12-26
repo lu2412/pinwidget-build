@@ -1,4 +1,4 @@
-// 主 App 页面（v3.56：上滑清空、多主题；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
+// 主 App 页面（v3.57：按钮照原版规则优化（正圆、细边、微影、间距）；上滑清空、多主题；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
 // 小组件功能不动，仍是日历组件固定默认样子、透明背景）。
 import SwiftUI
 import UIKit
@@ -46,7 +46,7 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("版本 3.56")
+                Text("版本 3.57")
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
                 Button {
@@ -148,25 +148,25 @@ struct EditorView: View {
             .padding(.bottom, 16)
 
             GeometryReader { geo in
-                let unit = (geo.size.width - 42) / 4
-                VStack(spacing: 14) {
+                let unit = (geo.size.width - 54) / 4
+                VStack(spacing: 18) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                        HStack(spacing: 14) {
+                        HStack(spacing: 18) {
                             ForEach(row, id: \.label) { key in
                                 keyButton(key, width: unit)
                             }
                         }
                     }
-                    HStack(spacing: 14) {
-                        keyButton(.text("0"), width: unit * 2 + 14)
+                    HStack(spacing: 18) {
+                        keyButton(.text("0"), width: unit * 2 + 18, leadingZero: true)
                         keyButton(.text("."), width: unit)
                         keyButton(.equals, width: unit)
                     }
                 }
             }
-            .frame(height: 82 * 5 + 14 * 4)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
+            .frame(height: ((UIScreen.main.bounds.width - 40 - 54) / 4) * 5 + 18 * 4)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 28)
         }
         .background(theme.background)
         .sheet(isPresented: $showThemes) {
@@ -240,10 +240,14 @@ struct EditorView: View {
             tap(key)
         } label: {
             Text(key.label)
-                .font(.system(size: 34, weight: .regular))
+                .font(.system(size: 32, weight: .regular))
                 .foregroundStyle(key == .text(key.label) ? theme.keyText : Color.white)
-                .frame(width: width, height: 82)
+                .frame(width: width, height: (UIScreen.main.bounds.width - 40 - 54) / 4,
+                       alignment: leadingZero ? .leading : .center)
+                .padding(.leading, leadingZero ? 30 : 0)
                 .background(keyBackground(key), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
         }
         .buttonStyle(.plain)
     }
