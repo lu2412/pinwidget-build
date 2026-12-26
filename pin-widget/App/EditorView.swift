@@ -1,48 +1,233 @@
-// 主 App 页面（v3.51 设置全删：背景色等设置项真机完全无效果，
-// 用户令全部去掉，只留日历组件预览与版本号；组件固定默认样子、透明背景）。
+// 主 App 页面（v3.53：用户令界面内改为计算器，照其照片样式；
+// 小组件功能不动，仍是日历组件固定默认样子、透明背景）。
 import SwiftUI
+import UIKit
 
 struct EditorView: View {
-    var body: some View {
-        NavigationStack {
-            List {
-                Section { Preview() }
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+    @State private var expression = ""
+    @State private var justEvaluated = false
 
-                Section {
-                    Text("版本 3.52")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .listRowBackground(Color.clear)
+    private let rows: [[Key]] = [
+        [.text("("), .text(")"), .text("%"), .op("/")],
+        [.text("7"), .text("8"), .text("9"), .op("×")],
+        [.text("4"), .text("5"), .text("6"), .op("-")],
+        [.text("1"), .text("2"), .text("3"), .op("+")],
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("版本 3.53")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 24).padding(.top, 8)
+
+            Spacer()
+
+            HStack(alignment: .bottom) {
+                Spacer()
+                Text(expression.isEmpty ? " " : expression)
+                    .font(.system(size: 44, weight: .regular))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.4)
+                    .multilineTextAlignment(.trailing)
+                Button {
+                    backspace()
+                } label: {
+                    Image(systemName: "delete.left")
+                        .font(.system(size: 26))
+                        .foregroundStyle(.primary)
+                        .frame(width: 52, height: 52)
+                }
+                .accessibilityLabel("删除")
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+
+            GeometryReader { geo in
+                let unit = (geo.size.width - 42) / 4
+                VStack(spacing: 14) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        HStack(spacing: 14) {
+                            ForEach(row, id: \.label) { key in
+                                keyButton(key, width: unit)
+                            }
+                        }
+                    }
+                    HStack(spacing: 14) {
+                        keyButton(.text("0"), width: unit * 2 + 14)
+                        keyButton(.text("."), width: unit)
+                        keyButton(.equals, width: unit)
+                    }
                 }
             }
-            .navigationTitle("日历")
-            .navigationBarTitleDisplayMode(.inline)
+            .frame(height: 82 * 5 + 14 * 4)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
+        }
+        .background(Color(.systemBackground))
+    }
+
+    private func keyButton(_ key: Key, width: CGFloat) -> some View {
+        Button {
+            tap(key)
+        } label: {
+            Text(key.label)
+                .font(.system(size: 34, weight: .regular))
+                .foregroundStyle(key.foreground)
+                .frame(width: width, height: 82)
+                .background(key.background, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func tap(_ key: Key) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        switch key {
+        case .equals:
+            if let value = Calculator.evaluate(expression) {
+                expression = Calculator.format(value)
+                justEvaluated = true
+            }
+        case .op(let symbol):
+            justEvaluated = false
+            append(symbol)
+        case .text(let symbol):
+            if justEvaluated, symbol.first?.isNumber == true || symbol == "." || symbol == "(" {
+                expression = ""
+            }
+            justEvaluated = false
+            append(symbol)
+        }
+    }
+
+    private func append(_ symbol: String) {
+        if expression.count < 60 { expression += symbol }
+    }
+
+    private func backspace() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if !expression.isEmpty { expression.removeLast() }
+        justEvaluated = false
+    }
+}
+
+private enum Key: Hashable {
+    case text(String)
+    case op(String)
+    case equals
+
+    var label: String {
+        switch self {
+        case .text(let s), .op(let s): return s
+        case .equals: return "="
+        }
+    }
+
+    var background: Color {
+        switch self {
+        case .text: return Color(.systemGray5)
+        case .op: return Color(red: 0.20, green: 0.78, blue: 0.35)
+        case .equals: return Color(red: 1.0, green: 0.23, blue: 0.19)
+        }
+    }
+
+    var foreground: Color {
+        switch self {
+        case .text: return .primary
+        case .op, .equals: return .white
         }
     }
 }
 
-/// 日历组件在几张示例壁纸上的样子，与桌面组件默认样子一致。点壁纸换一张。
-private struct Preview: View {
-    @State private var wallpaper = 0
+/// 表达式求值：+ - × /、括号、百分号（后缀，50% = 0.5）、一元负号。
+private enum Calculator {
+    static func evaluate(_ source: String) -> Double? {
+        var parser = Parser(chars: Array(source))
+        guard let value = parser.parseExpression(), parser.atEnd, value.isFinite else { return nil }
+        return value
+    }
 
-    private static let wallpapers: [[Color]] = [
-        [.indigo, .blue, .teal], [.orange, .pink, .purple], [.black, .gray, .black], [.green, .mint, .yellow],
-    ]
+    static func format(_ value: Double) -> String {
+        if value == value.rounded(), abs(value) < 1e15 {
+            return String(Int64(value))
+        }
+        var text = String(format: "%.10f", value)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text
+    }
 
-    var body: some View {
-        CalendarFaceView(look: Look(),
-                         showSeconds: true,
-                         showLunar: true,
-                         showHoliday: true)
-            .padding(18)
-            .frame(height: 168)
-            .background {
-                LinearGradient(colors: Self.wallpapers[wallpaper], startPoint: .topLeading, endPoint: .bottomTrailing)
+    private struct Parser {
+        let chars: [Character]
+        var index = 0
+
+        var atEnd: Bool { index >= chars.count }
+
+        mutating func parseExpression() -> Double? {
+            guard var value = parseTerm() else { return nil }
+            while let c = peek(), c == "+" || c == "-" {
+                index += 1
+                guard let rhs = parseTerm() else { return nil }
+                value = c == "+" ? value + rhs : value - rhs
             }
-            .clipShape(.rect(cornerRadius: 34))
-            .contentShape(Rectangle())
-            .onTapGesture { withAnimation { wallpaper = (wallpaper + 1) % Self.wallpapers.count } }
-            .accessibilityLabel("日历小组件预览")
+            return value
+        }
+
+        mutating func parseTerm() -> Double? {
+            guard var value = parseFactor() else { return nil }
+            while let c = peek(), c == "×" || c == "/" || c == "*" {
+                index += 1
+                guard let rhs = parseFactor() else { return nil }
+                if c == "/" {
+                    if rhs == 0 { return nil }
+                    value /= rhs
+                } else {
+                    value *= rhs
+                }
+            }
+            return value
+        }
+
+        mutating func parseFactor() -> Double? {
+            if peek() == "-" {
+                index += 1
+                guard let value = parseFactor() else { return nil }
+                return -value
+            }
+            if peek() == "+" {
+                index += 1
+                return parseFactor()
+            }
+            guard var value = parseAtom() else { return nil }
+            while peek() == "%" {
+                index += 1
+                value /= 100
+            }
+            return value
+        }
+
+        mutating func parseAtom() -> Double? {
+            if peek() == "(" {
+                index += 1
+                guard let value = parseExpression(), peek() == ")" else { return nil }
+                index += 1
+                return value
+            }
+            var text = ""
+            var dots = 0
+            while let c = peek(), c.isNumber || c == "." {
+                if c == "." { dots += 1 }
+                text.append(c)
+                index += 1
+            }
+            guard dots <= 1, !text.isEmpty, text != "." else { return nil }
+            return Double(text)
+        }
+
+        func peek() -> Character? {
+            index < chars.count ? chars[index] : nil
+        }
     }
 }
