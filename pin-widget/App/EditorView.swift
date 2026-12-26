@@ -1,4 +1,4 @@
-// 主 App 页面（v3.57：按钮照原版规则优化（正圆、细边、微影、间距）；上滑清空、多主题；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
+// 主 App 页面（v3.58：按钮正圆细边微影＋纸带方键风格（方键、纸带历史、AC/±）；上滑清空、多主题；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
 // 小组件功能不动，仍是日历组件固定默认样子、透明背景）。
 import SwiftUI
 import UIKit
@@ -36,17 +36,27 @@ struct EditorView: View {
         return result
     }
 
-    private let rows: [[Key]] = [
-        [.text("("), .text(")"), .text("%"), .op("/")],
-        [.text("7"), .text("8"), .text("9"), .op("×")],
-        [.text("4"), .text("5"), .text("6"), .op("-")],
-        [.text("1"), .text("2"), .text("3"), .op("+")],
-    ]
+    private var rows: [[Key]] {
+        if theme.square {
+            return [
+                [.text("AC"), .text("+/-"), .text("%"), .op("÷")],
+                [.text("7"), .text("8"), .text("9"), .op("×")],
+                [.text("4"), .text("5"), .text("6"), .op("-")],
+                [.text("1"), .text("2"), .text("3"), .op("+")],
+            ]
+        }
+        return [
+            [.text("("), .text(")"), .text("%"), .op("/")],
+            [.text("7"), .text("8"), .text("9"), .op("×")],
+            [.text("4"), .text("5"), .text("6"), .op("-")],
+            [.text("1"), .text("2"), .text("3"), .op("+")],
+        ]
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("版本 3.57")
+                Text("版本 3.58")
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
                 Button {
@@ -71,7 +81,23 @@ struct EditorView: View {
             Spacer()
 
             VStack(alignment: .trailing, spacing: 10) {
-                if let liveResult {
+                if theme.square {
+                    ForEach(Array(history.prefix(3).reversed()), id: \.self) { item in
+                        let parts = item.components(separatedBy: " = ")
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(parts.first ?? item)
+                                .font(.system(size: 15)).foregroundStyle(.secondary)
+                            Text("= " + (parts.last ?? ""))
+                                .font(.system(size: 22, weight: .semibold)).foregroundStyle(theme.text)
+                        }
+                    }
+                    Text(expression.isEmpty ? "0" : coloredExpression)
+                        .font(.system(size: 44, weight: .regular))
+                        .lineLimit(2).minimumScaleFactor(0.4)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(theme.text)
+                        .padding(.top, 18)
+                } else if let liveResult {
                     Button {
                         UIPasteboard.general.string = liveResult
                         copied = true
@@ -92,6 +118,7 @@ struct EditorView: View {
                     .accessibilityLabel("结果 \(liveResult)，点按复制")
                     Divider()
                 }
+                if !theme.square {
                 HStack(alignment: .center) {
                     Spacer()
                     if copied {
@@ -143,29 +170,37 @@ struct EditorView: View {
                     })
                     .accessibilityLabel("删除，长按清空")
                 }
+                }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 16)
 
             GeometryReader { geo in
-                let unit = (geo.size.width - 54) / 4
-                VStack(spacing: 18) {
+                let unit = theme.square ? (geo.size.width - 30) / 4 : (geo.size.width - 54) / 4
+                VStack(spacing: theme.square ? 10 : 18) {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                        HStack(spacing: 18) {
+                        HStack(spacing: theme.square ? 10 : 18) {
                             ForEach(row, id: \.label) { key in
                                 keyButton(key, width: unit, diameter: unit)
                             }
                         }
                     }
-                    HStack(spacing: 18) {
-                        keyButton(.text("0"), width: unit * 2 + 18, diameter: unit, leadingZero: true)
-                        keyButton(.text("."), width: unit, diameter: unit)
-                        keyButton(.equals, width: unit, diameter: unit)
+                    HStack(spacing: theme.square ? 10 : 18) {
+                        if theme.square {
+                            keyButton(.text("0"), width: unit, diameter: unit)
+                            keyButton(.text("."), width: unit, diameter: unit)
+                            keyButton(.text("⌫"), width: unit, diameter: unit)
+                            keyButton(.equals, width: unit, diameter: unit)
+                        } else {
+                            keyButton(.text("0"), width: unit * 2 + 18, diameter: unit, leadingZero: true)
+                            keyButton(.text("."), width: unit, diameter: unit)
+                            keyButton(.equals, width: unit, diameter: unit)
+                        }
                     }
                 }
             }
-            .frame(height: ((UIScreen.main.bounds.width - 48 - 54) / 4) * 5 + 18 * 4)
-            .padding(.horizontal, 24)
+            .frame(height: theme.square ? 68 * 5 + 10 * 4 : ((UIScreen.main.bounds.width - 48 - 54) / 4) * 5 + 18 * 4)
+            .padding(.horizontal, theme.square ? 16 : 24)
             .padding(.bottom, 28)
         }
         .background(theme.background)
@@ -240,23 +275,35 @@ struct EditorView: View {
             tap(key)
         } label: {
             Text(key.label)
-                .font(.system(size: 32, weight: .regular))
-                .foregroundStyle(key == .text(key.label) ? theme.keyText : Color.white)
-                .frame(width: width, height: diameter,
+                .font(.system(size: theme.square ? 24 : 32, weight: .regular))
+                .foregroundStyle(keyForeground(key))
+                .frame(width: width, height: theme.square ? 68 : diameter,
                        alignment: leadingZero ? .leading : .center)
                 .padding(.leading, leadingZero ? 30 : 0)
-                .background(keyBackground(key), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
+                .background(keyBackground(key), in: keyShape)
+                .overlay(keyShape.stroke(Color.primary.opacity(theme.square ? 0 : 0.08), lineWidth: 0.5))
+                .shadow(color: .black.opacity(theme.square ? 0 : 0.08), radius: 4, y: 2)
         }
         .buttonStyle(.plain)
+    }
+
+    private var keyShape: AnyShape {
+        theme.square ? AnyShape(RoundedRectangle(cornerRadius: 14)) : AnyShape(Capsule())
     }
 
     private func keyBackground(_ key: Key) -> Color {
         switch key {
         case .text: return theme.keyBackground
-        case .op: return theme.accent
+        case .op: return theme.square ? theme.keyBackground : theme.accent
         case .equals: return theme.equals
+        }
+    }
+
+    private func keyForeground(_ key: Key) -> Color {
+        switch key {
+        case .text: return theme.keyText
+        case .op: return theme.square ? theme.accent : .white
+        case .equals: return .white
         }
     }
 
@@ -277,8 +324,26 @@ struct EditorView: View {
             }
         case .op(let symbol):
             justEvaluated = false
-            append(symbol)
+            append(symbol == "÷" ? "/" : symbol)
         case .text(let symbol):
+            if symbol == "AC" {
+                expression = ""
+                justEvaluated = false
+                return
+            }
+            if symbol == "⌫" {
+                backspace()
+                return
+            }
+            if symbol == "+/-" {
+                if !expression.isEmpty {
+                    expression = expression.hasPrefix("-(") && expression.hasSuffix(")")
+                        ? String(expression.dropFirst(2).dropLast())
+                        : "-(" + expression + ")"
+                }
+                justEvaluated = false
+                return
+            }
             if justEvaluated, symbol.first?.isNumber == true || symbol == "." || symbol == "(" {
                 expression = ""
             }
@@ -411,6 +476,7 @@ private struct CalcTheme {
     let keyBackground: Color
     let keyText: Color
     let text: Color
+    var square: Bool = false
 
     static let all: [CalcTheme] = [
         CalcTheme(name: "经典绿红", accent: Color(red: 0.20, green: 0.78, blue: 0.35),
@@ -437,6 +503,11 @@ private struct CalcTheme {
                   equals: Color(red: 1.0, green: 0.23, blue: 0.19),
                   background: .black, keyBackground: Color(white: 0.16),
                   keyText: .white, text: .white),
+        CalcTheme(name: "纸带方键", accent: Color(red: 0.35, green: 0.66, blue: 0.84),
+                  equals: Color(red: 0.35, green: 0.66, blue: 0.84),
+                  background: Color(red: 0.96, green: 0.94, blue: 0.98),
+                  keyBackground: Color(red: 0.93, green: 0.90, blue: 0.96),
+                  keyText: .primary, text: .primary, square: true),
         CalcTheme(name: "深蓝夜", accent: Color(red: 0.25, green: 0.62, blue: 1.0),
                   equals: Color(red: 1.0, green: 0.42, blue: 0.42),
                   background: Color(red: 0.04, green: 0.07, blue: 0.16),
