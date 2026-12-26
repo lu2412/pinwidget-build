@@ -270,7 +270,7 @@ struct EditorView: View {
         }
     }
 
-    private func keyButton(_ key: Key, width: CGFloat) -> some View {
+    private func keyButton(_ key: Key, width: CGFloat, diameter: CGFloat, leadingZero: Bool = false) -> some View {
         Button {
             tap(key)
         } label: {
