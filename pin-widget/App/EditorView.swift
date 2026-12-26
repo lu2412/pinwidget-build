@@ -1,4 +1,4 @@
-// 主 App 页面（v3.54：实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
+// 主 App 页面（v3.55：上滑清空；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
 // 小组件功能不动，仍是日历组件固定默认样子、透明背景）。
 import SwiftUI
 import UIKit
@@ -42,7 +42,7 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("版本 3.54")
+                Text("版本 3.55")
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
                 Button {
@@ -131,6 +131,18 @@ struct EditorView: View {
             .padding(.bottom, 24)
         }
         .background(Color(.systemBackground))
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 40)
+                .onEnded { value in
+                    if value.translation.height < -60,
+                       abs(value.translation.height) > abs(value.translation.width) {
+                        expression = ""
+                        justEvaluated = false
+                        copied = false
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    }
+                }
+        )
         .sheet(isPresented: $showHistory) {
             NavigationStack {
                 List {
