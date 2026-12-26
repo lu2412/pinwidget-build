@@ -1,7 +1,8 @@
-// 主 App 页面（v3.59：修等号错位（0 键左内边距撑宽）；按钮正圆细边微影＋纸带方键风格（方键、纸带历史、AC/±）；上滑清空、多主题；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
+// 主 App 页面（v3.60：纸带记录靠右＋点击音效/震动设置；按钮正圆细边微影＋纸带方键风格（方键、纸带历史、AC/±）；上滑清空、多主题；实时结果大字显示、算式运算符绿色、历史记录、长按退格清空、点结果复制，照其照片样式；
 // 小组件功能不动，仍是日历组件固定默认样子、透明背景）。
 import SwiftUI
 import UIKit
+import AudioToolbox
 
 struct EditorView: View {
     @State private var expression = ""
@@ -10,6 +11,18 @@ struct EditorView: View {
     @State private var showHistory = false
     @State private var copied = false
     @State private var showThemes = false
+    @State private var showSettings = false
+    @AppStorage("calcSound") private var soundOn = true
+    @AppStorage("calcVibration") private var vibrationOn = true
+
+    private func feedback(medium: Bool = false) {
+        if vibrationOn {
+            UIImpactFeedbackGenerator(style: medium ? .medium : .light).impactOccurred()
+        }
+        if soundOn {
+            AudioServicesPlaySystemSound(1104)
+        }
+    }
     @AppStorage("calcTheme") private var themeIndex = 0
 
     private var theme: CalcTheme { CalcTheme.all[min(max(themeIndex, 0), CalcTheme.all.count - 1)] }
@@ -56,9 +69,17 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("版本 3.59")
+                Text("版本 3.60")
                     .font(.footnote).foregroundStyle(.secondary)
                 Spacer()
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 22))
+                        .foregroundStyle(theme.accent)
+                }
+                .accessibilityLabel("设置")
                 Button {
                     showThemes = true
                 } label: {
@@ -101,7 +122,7 @@ struct EditorView: View {
                     Button {
                         UIPasteboard.general.string = liveResult
                         copied = true
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        feedback()
                     } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 14) {
                             Text("=")
@@ -138,7 +159,18 @@ struct EditorView: View {
                             .foregroundStyle(theme.text)
                             .frame(width: 52, height: 52)
                     }
-                    .sheet(isPresented: $showThemes) {
+                    .sheet(isPresented: $showSettings) {
+            NavigationStack {
+                List {
+                    Toggle("点击音效", isOn: $soundOn)
+                    Toggle("震动", isOn: $vibrationOn)
+                }
+                .navigationTitle("设置")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium])
+        }
+        .sheet(isPresented: $showThemes) {
             NavigationStack {
                 List {
                     ForEach(Array(CalcTheme.all.enumerated()), id: \.offset) { index, item in
@@ -166,12 +198,13 @@ struct EditorView: View {
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
                         expression = ""
                         justEvaluated = false
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        feedback(medium: true)
                     })
                     .accessibilityLabel("删除，长按清空")
                 }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.horizontal, 20)
             .padding(.bottom, 16)
 
@@ -204,6 +237,17 @@ struct EditorView: View {
             .padding(.bottom, 28)
         }
         .background(theme.background)
+        .sheet(isPresented: $showSettings) {
+            NavigationStack {
+                List {
+                    Toggle("点击音效", isOn: $soundOn)
+                    Toggle("震动", isOn: $vibrationOn)
+                }
+                .navigationTitle("设置")
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .presentationDetents([.medium])
+        }
         .sheet(isPresented: $showThemes) {
             NavigationStack {
                 List {
@@ -237,7 +281,7 @@ struct EditorView: View {
                         expression = ""
                         justEvaluated = false
                         copied = false
-                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        feedback(medium: true)
                     }
                 }
         )
@@ -309,7 +353,7 @@ struct EditorView: View {
 
     private func tap(_ key: Key) {
         copied = false
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        feedback()
         switch key {
         case .equals:
             if let value = Calculator.evaluate(expression) {
@@ -357,7 +401,7 @@ struct EditorView: View {
     }
 
     private func backspace() {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        feedback()
         if !expression.isEmpty { expression.removeLast() }
         justEvaluated = false
     }
